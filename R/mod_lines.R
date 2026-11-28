@@ -57,7 +57,7 @@ mod_lines_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable"),
                 label = "Choose a time variable:",
-                choices = c("Financial_Quarter", "Month"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -95,6 +95,12 @@ mod_lines_ui <- function(id) {
 mod_lines_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable",
+      preferred = c("Financial_Quarter", "Month"),
+      allowed = c("Financial_Quarter", "Month", "Financial_Year", "Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("lines1_scope"))
 
@@ -122,7 +128,7 @@ mod_lines_server <- function(id, rv, pins) {
     })
 
     table10_data <- shiny::reactive({
-      shiny::req(input$Tab10Variable1, input$TimeVariable, rv$data)
+      shiny::req(input$Tab10Variable1, time_variable(), rv$data)
 
       logger::log_info(glue::glue(
         "[Session {session_code}] Preparing data for plot 10"
@@ -131,13 +137,13 @@ mod_lines_server <- function(id, rv, pins) {
       data_line_single_variable(
         rv$data,
         rv$unfiltered,
-        input$TimeVariable,
+        time_variable(),
         input$Tab10Variable1
       )
     })
 
     table10_plot <- shiny::reactive({
-      shiny::req(input$TimeVariable, input$Tab10Variable1)
+      shiny::req(time_variable(), input$Tab10Variable1)
 
       limits <- y_axis_limits()
 
@@ -147,9 +153,9 @@ mod_lines_server <- function(id, rv, pins) {
 
       plot_line_single_variable(
         table10_data(),
-        input$TimeVariable,
+        time_variable(),
         input$Tab10Variable1,
-        input$TimeVariable,
+        time_variable(),
         y_min = limits$min,
         y_max = limits$max
       )
@@ -171,14 +177,14 @@ mod_lines_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable = input$TimeVariable,
+          TimeVariable = time_variable(),
           NumericVariable = input$Tab10Variable1,
           YAxisMin = limits$min,
           YAxisMax = limits$max
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Line plot: {input$Tab10Variable1} over {input$TimeVariable}"
+        "Line plot: {input$Tab10Variable1} over {time_variable()}"
       )),
       pins = pins
     )

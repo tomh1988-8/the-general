@@ -39,7 +39,7 @@
     <h1>Developer manual</h1>
     <p class="subtitle">Make changes with evidence.</p>
     <p class="intro">The repository, environment, data contracts and checks needed to maintain The General.</p>
-    <p class="version">Reviewed 23 September 2026 · Column review board &amp; readable R exports</p>
+    <p class="version">Reviewed 28 November 2026 · Annual periods, column review &amp; R/Quarto exports</p>
   </div>
   <section id="orientation">
 <h2>Understand the repository</h2>
@@ -49,8 +49,8 @@
 <tr><td>Page shell and navigation</td><td><code>R/app_ui.R</code>, <code>R/app_server.R</code>, <code>R/fn_ui.R</code>, <code>R/mod_keynav.R</code></td><td>Stable module IDs and tab names; keyboard navigation must respect active inputs.</td></tr>
 <tr><td>Upload, column review and filtering</td><td><code>R/mod_global_filter.R</code>, <code>R/data_user_mapping.R</code>, <code>R/fn_prefix_helper.R</code></td><td>Suggestions remain editable; only confirmation applies a mapping.</td></tr>
 <tr><td>Validation and capabilities</td><td><code>R/data_validate.R</code>, <code>R/data_capabilities.R</code></td><td>Structured validation results and reasons, not just a pass/fail flag.</td></tr>
-<tr><td>Analysis and plotting</td><td><code>R/fn_prefix_data.R</code>, <code>R/fn_prefix_plot.R</code>, individual <code>R/mod_*.R</code> files</td><td>Data helpers calculate; plot helpers draw; modules connect them to reactive inputs.</td></tr>
-<tr><td>Dashboard and exports</td><td><code>R/mod_dashboard_pin.R</code>, <code>R/fn_my_dashboard.R</code>, <code>R/mod_my_dashboard.R</code>, <code>R/mod_r_scripts.R</code></td><td>A pin is a recipe; export uses current mapped/filtered data.</td></tr>
+<tr><td>Analysis and plotting</td><td><code>R/fn_prefix_data.R</code>, <code>R/fn_prefix_plot.R</code>, <code>R/data_time.R</code>, individual <code>R/mod_*.R</code> files</td><td>Data helpers calculate; plot helpers draw; modules connect them to reactive inputs.</td></tr>
+<tr><td>Dashboard and exports</td><td><code>R/mod_dashboard_pin.R</code>, <code>R/fn_my_dashboard.R</code>, <code>R/mod_my_dashboard.R</code>, <code>R/mod_r_scripts.R</code>, <code>R/mod_quarto.R</code>, <code>inst/quarto/dashboard/</code></td><td>A pin is a recipe; R and Quarto share analysis sections and use current mapped/filtered data.</td></tr>
 <tr><td>Tests and synthetic examples</td><td><code>tests/testthat/</code></td><td>Test observable behaviour and independent numeric expectations.</td></tr>
 <tr><td>Assets and these guides</td><td><code>inst/app/www/</code>, especially <code>docs/</code></td><td>Local, offline assets with relative documentation links.</td></tr>
 <tr><td>Environment and CI</td><td><code>DESCRIPTION</code>, <code>renv.lock</code>, <code>renv/settings.json</code>, <code>.github/workflows/r-tests.yml</code></td><td>Declared dependencies, reproducible package versions and an actual remote CI result.</td></tr>
@@ -89,6 +89,7 @@ shiny::runApp(".", launch.browser = TRUE)</code></pre>
 options(the_general.log_file = "tmp/test.log")
 testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <p>For a focused change, <code>testthat::test_local(filter = "r-scripts", stop_on_failure = TRUE)</code> runs the exporter test file. Run the full suite before integration when shared behaviour or dependencies change. A browser walkthrough is still needed for interaction changes; passing helper tests does not demonstrate that a modal is usable.</p>
+<p>The optional dashboard Quarto pack reuses the R export's analysis sections; its configuration and generic style live under <code>inst/quarto/dashboard/</code> so installed packages can locate them. Quarto runs only on the recipient's machine. Install the Quarto CLI to run <code>testthat::test_local(filter = "quarto", stop_on_failure = TRUE)</code>; CI installs it explicitly. The suite renders all nine documents from an extracted pack, compares their output to dashboard calculations, and executes additional annual, filtering, grouping, quoting and sampling scenarios through knitr in fresh R processes. Without the CLI, the full-render test is skipped; the other export tests still run.</p>
 <p>Home's <strong>Documentation</strong> button opens these guides in a new tab while the app session stays open. The button uses the existing <code>www</code> resource mapping and the relative URL <code>www/docs/index.html</code>. You can also open <code>inst/app/www/docs/index.html</code> directly without starting R.</p>
 <p class="source">References: <a href="https://testthat.r-lib.org/reference/test_package.html">testthat package testing</a> and <a href="https://rstudio.github.io/shiny/reference/testServer.html">Shiny testServer()</a>.</p>
 </section>
@@ -101,7 +102,7 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <li><strong>Validate the mapped dataset.</strong> The ingestion result carries <code>raw_metadata</code>, <code>column_profile</code>, <code>standardized_data</code>, <code>transformation_report</code>, <code>validation</code>, <code>capabilities</code>, <code>schema_review</code> and <code>status</code>. The current user-mapped path can have an empty column_profile.</li>
 <li><strong>Expose shared session state.</strong> <code>rv$unfiltered</code> holds the full mapped data. <code>rv$data</code> holds the current Home population. Each Apply starts from unfiltered data, not the previous subset.</li>
 <li><strong>Calculate per view.</strong> The module selects inputs and calls a data helper, then a plot helper or table renderer. View-specific exclusions happen here.</li>
-<li><strong>Pin a recipe and recalculate exports.</strong> Session pins contain graph type, parameters, title, date and ID, not a frozen copy of rows. Dashboard dispatch and R-script generation must agree about the meaning of those parameters.</li>
+<li><strong>Pin a recipe and recalculate exports.</strong> Session pins contain graph type, parameters, title, date and ID, not a frozen copy of rows. Dashboard dispatch and the shared R/Quarto generation must agree about the meaning of those parameters.</li>
 </ol>
 <p>Use namespaced UI IDs and <code>shiny::moduleServer()</code> for module changes. Keep calculations independent of a live Shiny session where practical; this makes edge cases testable with small data frames. Do not copy a new calculation into several reactive observers.</p>
 <p>Capability flags describe support and reasons but are not consistently used to gate every selector. Several analysis selectors still use <code>Cat_</code>/<code>Num_</code> prefixes. Validation currently accepts a numeric summary field with at least one finite value and an eligible grouping field with a distinct/non-missing ratio below 0.95. Those are structural checks, not a complete quality assessment.</p>
@@ -129,9 +130,11 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <tr><td>Statistics helpers</td><td>Hand-computed counts, denominators, means and trims; zeros, negatives and missingness; absent final periods; small groups.</td><td>Numeric correctness against a stated specification.</td></tr>
 <tr><td>Shiny modules</td><td>Reactive transitions, confirmed versus draft mapping, cancel/reopen/reset, filter changes, pin removal.</td><td>State changes under controlled inputs; combine with a browser check for usability.</td></tr>
 <tr><td>Standalone R export</td><td>Parse and execute each script in a fresh R process with its bundled CSVs; compare analysis data; require nonempty PNG/CSV outputs.</td><td>The scripts run outside Shiny and reproduce the specified calculations.</td></tr>
+<tr><td>Standalone Quarto export</td><td>Extract and render all nine reports outside the checkout; compare analysis data, validate archive contents and execute annual/filtering/grouping/quoting/sampling scenarios in fresh R processes.</td><td>The editable pack contains its required assets and reproduces dashboard calculations without a live app.</td></tr>
 <tr><td>Browser and accessibility</td><td>Keyboard focus, labels, narrow layouts, modal actions, downloads and navigation.</td><td>The visible workflow works for the tested interactions and environment.</td></tr>
 </tbody></table></div>
 <p>The 23 September 2026 Windows exporter run passed <strong>48 tests and 328 assertions</strong> with no test warnings or errors. Nine standalone scripts executed successfully and matched their dashboard analysis data. The <a href="index.html#examples">bundled examples</a> retain that evidence. They are synthetic and are not user data.</p>
+<p>Local validation on 28 November 2026 recorded <strong>764 passing full-suite assertions</strong>, followed by <strong>55 passing Quarto export assertions</strong> after the final presentation changes; both runs had no failures, warnings or skips. Browser downloads, extracted-pack rendering and an isolated package build/install/export also passed. These are local results, separate from the historical bundled example and any remote CI run.</p>
 <p>The exporter tests live in <code>tests/testthat/test-r-scripts.R</code>, with fixtures in <code>helper-r-script-fixtures.R</code>. They include independent checks such as a mean of 226 versus a trimmed mean of 36, plus code labels, escaping, sampling and legacy paths. Preserve both execution checks and independent numeric expectations; comparing two copies of the same mistake is insufficient.</p>
 <p>For wider column-suggestion evaluation, use datasets from distinct domains and formats, agreed role labels and a held-out set that is not used while tuning heuristics. Measure correct suggestions by role, false numeric/date suggestions, missing-column suggestions and the number of user corrections. Include ambiguous cases where more than one role is reasonable. The successful messy-books example is a regression fixture; broader generalisation has not yet been evaluated.</p>
 <p>Tests should not depend on access to production datasets, external accounts or a running app. Use synthetic fixtures, local temporary directories and explicit package libraries for child R processes. Fix a random seed when repeatability matters, and document any intentional difference from the live sample.</p>
@@ -142,9 +145,9 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <p>The project uses renv with an explicit snapshot and dependency fields <code>Imports</code>, <code>Depends</code> and <code>LinkingTo</code>. <code>Suggests</code> is not included in those snapshot fields. Test dependencies therefore need deliberate handling: a successful test run and an “out-of-sync” message can coexist.</p>
 <p>When a dependency really changes, update its declaration, install the intended version, inspect <code>renv::status()</code>, and review the lockfile diff. Keep testthat and its supporting test packages restored. Do not use an unreviewed snapshot merely to silence a status message; it can change the recorded dependency set.</p>
 <p>The lockfile also pins openxlsx 4.2.8 to a GitHub commit. Preserve its recorded <code>RemoteSha</code> when reproducing the environment. Matching a displayed version alone does not verify a GitHub-sourced package.</p>
-<p>The current <code>r-tests.yml</code> runs on <strong>pull requests, pushes to main, and manual dispatches</strong>, on Ubuntu 24.04. It installs native build prerequisites, selects R from renv, restores the library, checks the locked R/package versions and GitHub SHAs, then runs <code>testthat::test_local(stop_on_failure = TRUE)</code>. A local commit does not start CI; pushing to <code>main</code> does, including a pull-request merge.</p>
+<p>The current <code>r-tests.yml</code> runs on <strong>pull requests, pushes to main, and manual dispatches</strong>, on Ubuntu 24.04. It installs native build prerequisites, selects R from renv, installs Quarto, restores the library, checks the locked R/package versions and GitHub SHAs, then runs <code>testthat::test_local(stop_on_failure = TRUE)</code>. A local commit does not start CI; pushing to <code>main</code> does, including a pull-request merge.</p>
 <p>Version comparison uses R version objects rather than raw strings: strings such as <code>4.6.0-1</code> and <code>4.6.0.1</code> can denote equivalent versions. Environment failures name the affected package and write <code>tmp/cip/package_versions.csv</code> inside the CI workspace. There is currently no artifact-upload step for that file.</p>
-<p>The local Windows report is not evidence that Ubuntu GitHub CI passed. Inspect the actual PR run before merging under a CI requirement. This repository has no mirroring workflow.</p>
+<p>Local validation is not evidence that Ubuntu GitHub CI passed. Inspect the actual PR run before merging under a CI requirement. This repository has no mirroring workflow.</p>
 <p class="source">References: <a href="https://pkgs.rstudio.com/renv/reference/status.html">renv status()</a> and <a href="https://pkgs.rstudio.com/renv/articles/lockfile.html">renv lockfiles</a>.</p>
 </section>
 
@@ -166,8 +169,7 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <tr><td>Export differs from its pin</td><td>Check whether the dataset/filter changed since pinning, the view's eligibility rule, and scatter sampling before changing a formula.</td></tr>
 <tr><td>New selector is empty or disabled</td><td>Inspect confirmed role prefixes, validation/capability results, and reactive update order.</td></tr>
 </tbody></table></div>
-<p>The agreed patch workflow uses a Python ZIP saved in <code>tmp/</code>, executed without manual extraction using <code>uv run --no-project python tmp/&lt;patch&gt;.zip</code>. A runner checks compatibility, applies only its declared files and writes requested diagnostics to <code>tmp/share_back.zip</code>. Uploading that ZIP is a separate user action. Re-running a runner after editing its feedback file refreshes the report.</p>
-<p>Review diagnostic contents before sharing: logs can contain local paths and column names, and dashboard R exports can contain the full mapped population for line comparisons. Use a small synthetic reproducer for a data-specific defect. Do not commit throwaway reports, credentials or private datasets, and do not replace the repository's README with a patch instruction file.</p>
+<p>Review diagnostic contents before sharing: logs can contain local paths and column names, and dashboard R and Quarto exports can contain the full mapped population for line comparisons. Use a small synthetic reproducer for a data-specific defect. Do not commit throwaway reports, credentials or private datasets, and do not replace the repository's README with a patch instruction file.</p>
 </section>
 
 <section id="release">
@@ -182,11 +184,11 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <section id="maintain-docs">
 <h2>Maintain these guides</h2>
 <p>The canonical sources are three editable HTML files and a shared stylesheet under <code>inst/app/www/docs/</code>. There is no documentation build dependency. Keep headings and fragment IDs stable when linking between guides, give tables captions and header cells, and include meaningful alt text for figures. Local assets make the guides usable without a network connection; external references are optional reading.</p>
-<p>The supplied documentation runner validates local links, fragments, duplicate IDs and required asset structure. It is not a complete accessibility audit or a statistical test suite. Open the pages at desktop and phone widths after a layout change, and use print preview if changing the print stylesheet.</p>
-<p>When replacing the worked example, regenerate all nine standalone outputs, compare them with the current dashboard helpers, inspect the figures and update the recorded date and results together. Keep example data synthetic. Maintain the existing repo README independently; this documentation patch does not edit it.</p>
+<p>Validate local links, fragments, duplicate IDs and required assets after editing these guides. Those checks do not replace an accessibility review or statistical tests. Open the pages at desktop and phone widths after a layout change, and use print preview if changing the print stylesheet.</p>
+<p>When replacing the worked example, regenerate all nine standalone outputs, compare them with the current dashboard helpers, inspect the figures and update the recorded date and results together. Keep example data synthetic. Keep the README's usage and test instructions aligned with the guides.</p>
 </section>
 
-  <footer class="page-footer"><p>Continue reading: <a href="index.html">User guide</a> · <a href="statistics.html">Statistics guide</a></p><p>The General · Documentation snapshot, September 2026</p></footer>
+  <footer class="page-footer"><p>Continue reading: <a href="index.html">User guide</a> · <a href="statistics.html">Statistics guide</a></p><p>The General · Documentation reviewed 28 November 2026</p></footer>
 </main>
 </div>
 </body>

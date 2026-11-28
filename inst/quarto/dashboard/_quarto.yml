@@ -1,0 +1,45 @@
+project:
+  type: default
+  execute-dir: project
+  output-dir: _output
+  render:
+    - '*.qmd'
+
+format:
+  html:
+    theme:
+      - default
+      - report.scss
+    toc: true
+    toc-title: In this report
+    toc-depth: 2
+    title-block-banner: '#153940'
+    title-block-banner-color: white
+    include-before-body: includes/masthead.html
+    include-after-body: includes/footer.html
+    embed-resources: true
+    code-fold: true
+    code-summary: Show the R code
+    code-copy: true
+    code-overflow: wrap
+    code-tools:
+      source: true
+      toggle: true
+    highlight-style: github
+    fig-responsive: true
+    smooth-scroll: false
+    anchor-sections: true
+
+execute:
+  echo: true
+  warning: true
+  error: false
+  cache: false
+  freeze: false
+
+knitr:
+  opts_chunk:
+    fig.width: 9
+    fig.height: 5.5
+    dpi: 160
+    out.width: 100%

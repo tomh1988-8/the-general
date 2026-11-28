@@ -1,3 +1,27 @@
+# All pages use the ingestion contract's period inventory. The returned value
+# stays unavailable while a replacement dataset invalidates the old selection.
+helper_time_selector_server <- function(input, session, rv, id,
+                                        preferred = data_time_period_names(),
+                                        allowed = data_time_period_names()) {
+  choices <- shiny::reactive({
+    data_time_choices(
+      rv$data, available = rv$capabilities$available_vars$time_vars,
+      preferred = preferred, allowed = allowed
+    )
+  })
+  shiny::observe({
+    available <- choices()
+    current <- shiny::isolate(input[[id]])
+    selected <- if (length(current) == 1L && current %in% available) current else utils::head(available, 1L)
+    shinyWidgets::updatePickerInput(session, id, choices = available, selected = selected)
+  })
+  shiny::reactive({
+    value <- input[[id]]
+    shiny::req(length(value) == 1L, value %in% choices())
+    value
+  })
+}
+
 # Keep review in one modal; the draft is only loaded after confirmation.
 helper_choose_types_modal <- function(ns) {
   shiny::modalDialog(
@@ -8,7 +32,7 @@ helper_choose_types_modal <- function(ns) {
       class = "general-mapping-review",
       shiny::p(
         class = "text-muted",
-        "Suggestions can be wrong. Move columns with the arrows; untick to leave out."
+        "Suggestions can be wrong. Move columns with the arrows; untick to leave out. Keep one time column and confirm whether it contains full dates, calendar years or financial years."
       ),
       shiny::uiOutput(ns("mappingBoard"))
     ),
@@ -24,6 +48,7 @@ helper_choose_types_modal <- function(ns) {
       .general-mapping-card.is-excluded {background:#f0f2f4;color:#687581;}
       .general-mapping-label {display:flex;align-items:flex-start;gap:8px;font-weight:600;margin:0;overflow-wrap:anywhere;}
       .general-mapping-label input {margin-top:4px;flex-shrink:0;}
+      .general-mapping-review input[type='checkbox'] {accent-color:#17a2b8;}
       .general-mapping-controls {display:flex;justify-content:space-between;margin-top:8px;}
       .general-mapping-controls button {min-width:38px;border:1px solid #cbd5df;background:#fff;color:#274b66;border-radius:4px;padding:3px 9px;}
       .general-mapping-controls button:hover:not(:disabled) {background:#e6f1f7;}
@@ -50,22 +75,23 @@ helper_choose_types_modal <- function(ns) {
 
 # Use stable row numbers in events, never user column names in JavaScript.
 helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
-  roles <- c("date", "numeric", "categorical")
-  labels <- c(date = "Date", numeric = "Numeric", categorical = "Categorical")
+  roles <- c("time", "numeric", "categorical")
+  labels <- c(time = "Time", numeric = "Numeric", categorical = "Categorical")
+  active_roles <- data_user_mapping_board_roles(board)
   event_js <- function(i, action, checkbox = FALSE) {
     payload <- jsonlite::toJSON(
       list(index = i, action = action, epoch = epoch), auto_unbox = TRUE
     )
     paste0(
       "var event = ", payload, ";",
-      if (checkbox) "event.value = this.checked;" else "",
+      if (checkbox) "event.value = this.checked;" else if (action == "time_kind") "event.value = this.value;" else "",
       "Shiny.setInputValue(", jsonlite::toJSON(ns("map_edit"), auto_unbox = TRUE),
       ", event, {priority:'event'});"
     )
   }
 
   card <- function(i) {
-    role <- board$role[i]
+    role <- active_roles[i]
     position <- match(role, roles)
     arrow <- function(action, step) {
       destination <- position + step
@@ -95,15 +121,28 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
       if (suggestions$suggested_role[i] == "review") {
         shiny::div(class = "general-mapping-note", "No usable values")
       },
-      if (role == "numeric" && board$also_categorical[i]) {
-        shiny::div(class = "general-mapping-note", "Also categorical")
+      if (role == "time") {
+        shiny::tags$label(
+          class = "general-mapping-note", "Time type",
+          shiny::tags$select(
+            id = ns(paste0("map_time_kind_", i)), class = "form-control form-control-sm",
+            onchange = event_js(i, "time_kind"),
+            lapply(names(data_time_kind_labels()), function(kind) {
+              shiny::tags$option(
+                value = kind,
+                selected = if (board$time_kind[i] == kind) "selected" else NULL,
+                data_time_kind_labels()[[kind]]
+              )
+            })
+          )
+        )
       },
       shiny::div(class = "general-mapping-controls", arrow("left", -1L), arrow("right", 1L))
     )
   }
 
   lanes <- lapply(roles, function(role) {
-    indices <- which(board$role == role)
+    indices <- which(active_roles == role)
     shiny::tags$section(
       class = "general-mapping-lane", "aria-label" = labels[[role]], "data-role" = role,
       shiny::h4(
@@ -112,8 +151,8 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
       ),
       shiny::div(
         class = "general-mapping-list",
-        if (role == "date" && sum(board$included[indices]) != 1L) {
-          shiny::div(class = "general-mapping-note", "Keep one date column ticked.")
+        if (role == "time" && sum(board$included[indices]) != 1L) {
+          shiny::div(class = "general-mapping-note", "Keep one time column ticked.")
         },
         if (!length(indices)) shiny::div(class = "general-mapping-empty", "Move a column here."),
         lapply(indices, card)
@@ -125,14 +164,15 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   extra <- if (length(numeric_indices)) {
     shiny::tags$details(
       class = "general-mapping-extra",
-      open = if (any(board$also_categorical[numeric_indices])) "open" else NULL,
-      shiny::tags$summary("Also use numeric columns for grouping"),
+      open = if (any(board$as_categorical[numeric_indices])) "open" else NULL,
+      shiny::tags$summary("Use numbers as categories"),
+      shiny::p("Ticked columns become categorical instead of numeric."),
       lapply(numeric_indices, function(i) {
         shiny::tags$label(
           shiny::tags$input(
-            id = ns(paste0("map_also_categorical_", i)), type = "checkbox",
-            checked = if (board$also_categorical[i]) "checked" else NULL,
-            onchange = event_js(i, "also_categorical", TRUE)
+            id = ns(paste0("map_as_categorical_", i)), type = "checkbox",
+            checked = if (board$as_categorical[i]) "checked" else NULL,
+            onchange = event_js(i, "as_categorical", TRUE)
           ),
           board$column[i]
         )

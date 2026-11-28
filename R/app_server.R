@@ -20,6 +20,18 @@ app_server <- function(input, output, session) {
     {
       shiny::req(rv$ingestion_contract)
 
+      previous <- shiny::isolate(pins())
+      keep <- vapply(previous, function(pin) {
+        tryCatch(dashboard_pin_validate(pin, rv$data), error = function(e) FALSE)
+      }, logical(1))
+      if (any(!keep)) {
+        pins(previous[keep])
+        shiny::showNotification(
+          "Pinned views with unavailable columns were removed. Pin the new views you need for this dataset.",
+          type = "message"
+        )
+      }
+
       logger::log_info(glue::glue(
         "[Session {session$userData$sessionCode}] Ingestion contract status: {rv$ingestion_contract$status}"
       ))

@@ -143,7 +143,7 @@ data_capabilities_supports_averages <- function(
 
 #' Determine whether time-series analysis is supported
 #'
-#' Time series requires at least one safe measure and one valid date field.
+#' Time series requires a safe measure and a valid date or annual period.
 #'
 #' @param validation_checks Dataset-level validation checks.
 #' @param variable_sets Validated variable inventories.
@@ -160,9 +160,9 @@ data_capabilities_supports_time_series <- function(
   }
 
   data_capabilities_check_passed(validation_checks, "has_valid_measure") &&
-    data_capabilities_check_passed(validation_checks, "has_valid_date") &&
+    data_capabilities_check_passed(validation_checks, "has_valid_time") &&
     length(variable_sets$measure_vars) > 0L &&
-    length(variable_sets$date_vars) > 0L
+    length(c(variable_sets$date_vars, variable_sets$time_vars)) > 0L
 }
 
 #' Determine whether grouped measure plots are supported
@@ -303,8 +303,8 @@ data_capabilities_disabled_reason <- function(
   }
 
   if (capability_name == "supports_time_series") {
-    if (!data_capabilities_check_passed(validation_checks, "has_valid_date")) {
-      return("No valid date field is available for time-based analysis")
+    if (!data_capabilities_check_passed(validation_checks, "has_valid_time")) {
+      return("No valid date or annual period is available for time-based analysis")
     }
 
     if (

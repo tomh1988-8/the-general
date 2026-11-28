@@ -8,10 +8,12 @@ data_ingest_uploaded_sheet(
   data,
   source_name,
   source_type = "upload",
-  date_column,
+  date_column = NULL,
   numeric_columns,
   categorical_columns,
   financial_year_start_month = 4L,
+  time_column = date_column,
+  time_kind = c("date", "calendar_year", "financial_year"),
   ...
 )
 }
@@ -22,13 +24,17 @@ data_ingest_uploaded_sheet(
 
 \item{source_type}{Source type, normally \code{"upload"}.}
 
-\item{date_column}{One selected date column.}
+\item{date_column}{One selected date column (existing callers).}
 
 \item{numeric_columns}{One or more selected numeric columns.}
 
 \item{categorical_columns}{One or more selected categorical columns.}
 
 \item{financial_year_start_month}{Month used for financial helper fields.}
+
+\item{time_column}{Selected date or annual-period column; defaults to date_column.}
+
+\item{time_kind}{Meaning of the time column: date, calendar_year or financial_year.}
 }
 \value{
 A standardized ingestion contract consumed by the app.
@@ -37,6 +43,7 @@ A standardized ingestion contract consumed by the app.
 This is the canonical upload boundary for the app.
 }
 \details{
-The user still chooses the date, numeric, and categorical columns. The app
-then applies the proven upload cleaning rules before validation.
+The user chooses the time column and its meaning, plus numeric and categorical
+columns. Annual periods create only their own canonical year field. Full dates
+retain the existing date helpers and cleaning rules.
 }

@@ -11,6 +11,12 @@ app_init <- function(debug = getOption("the_general.debug", FALSE)) {
 
   options(the_general.debug = isTRUE(debug))
   options(shiny.minified = TRUE)
+  # CSV size is a poor estimate of the memory needed after parsing. Leave the
+  # transport cap to deployments that have a specific per-upload budget.
+  upload_mib <- getOption("the_general.max_upload_mib", Inf)
+  stopifnot(is.numeric(upload_mib), length(upload_mib) == 1L,
+            !is.na(upload_mib), upload_mib > 0)
+  options(shiny.maxRequestSize = upload_mib * 1024^2)
 
   log_file <- getOption("the_general.log_file", "log_file.log")
   file_appender <- logger::appender_file(log_file)

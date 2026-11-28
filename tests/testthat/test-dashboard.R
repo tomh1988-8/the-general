@@ -45,16 +45,6 @@ test_that("dashboard pins table handles empty and populated pin lists", {
 })
 
 test_that("dashboard area percentage pins use modern reactive data", {
-  testthat::local_mocked_bindings(
-    data_proportional_area = function(data, time_var, group_var) {
-      tibble::tibble(
-        source = data$source,
-        time_var = time_var,
-        group_var = group_var
-      )
-    }
-  )
-
   pin <- list(
     type = "area_percent",
     params = list(
@@ -63,7 +53,7 @@ test_that("dashboard area percentage pins use modern reactive data", {
     )
   )
 
-  rv_data <- tibble::tibble(source = "modern-rv-data")
+  rv_data <- tibble::tibble(Year = c(2024L, 2024L), Cat_Group = c("North", "South"))
 
   out <- dashboard_pin_data(
     pin = pin,
@@ -71,21 +61,9 @@ test_that("dashboard area percentage pins use modern reactive data", {
     rv_unfiltered = NULL
   )
 
-  expect_equal(out$source, "modern-rv-data")
-  expect_equal(out$time_var, "Year")
-  expect_equal(out$group_var, "Cat_Group")
-})
-
-test_that("dashboard area percentage pins default to Year_Quarter when not Year", {
-  expect_equal(
-    dashboard_pin_area_percent_time_var("Financial_Quarter"),
-    "Year_Quarter"
-  )
-
-  expect_equal(
-    dashboard_pin_area_percent_time_var("Year"),
-    "Year"
-  )
+  expect_equal(out$Time, c(2024, 2024))
+  expect_equal(out$Condition, factor(c("North", "South")))
+  expect_equal(out$Percentage, c(50, 50))
 })
 
 test_that("dashboard remove input removes the selected pin", {
@@ -216,4 +194,29 @@ testthat::test_that("dashboard R script zip writer creates one script per pin", 
 
   testthat::expect_true(file.exists(out_file))
   testthat::expect_gt(file.info(out_file)$size, 0)
+})
+
+test_that("the dashboard Quarto download includes current filtered rows and full line reference data", {
+  fixture <- r_script_fixture()
+  rv <- shiny::reactiveValues(data = fixture$filtered, unfiltered = fixture$all)
+  pins <- shiny::reactiveVal(r_script_pins()[1:2])
+  directory <- withr::local_tempdir()
+  shiny::testServer(mod_my_dashboard_server, args = list(rv = rv, pins = pins), {
+    archive <- output$export_dashboard_quarto
+    expect_match(basename(archive), "^dashboard-quarto-[0-9-]+[.]zip$")
+    utils::unzip(archive, exdir = directory)
+    filtered <- readr::read_csv(file.path(directory, "dashboard_data.csv"), show_col_types = FALSE)
+    reference <- readr::read_csv(file.path(directory, "dashboard_all_data.csv"), show_col_types = FALSE)
+    expect_equal(nrow(filtered), 192L)
+    expect_equal(unique(filtered$Cat_subgroup), "Alpha")
+    expect_equal(nrow(reference), 384L)
+    expect_setequal(unique(reference$Cat_subgroup), c("Alpha", "Beta"))
+
+    # Pins are recipes; a later download must use the newly selected population.
+    rv$data <- fixture$all
+    utils::unzip(output$export_dashboard_quarto, exdir = directory)
+    current <- readr::read_csv(file.path(directory, "dashboard_data.csv"), show_col_types = FALSE)
+    expect_equal(nrow(current), 384L)
+    expect_equal(sum(endsWith(utils::unzip(archive, list = TRUE)$Name, ".qmd")), 2L)
+  })
 })

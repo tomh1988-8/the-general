@@ -65,7 +65,7 @@ mod_bars2_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable4"),
                 label = "Time variable:",
-                choices = c("Financial_Quarter", "Month"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -103,6 +103,11 @@ mod_bars2_ui <- function(id) {
 mod_bars2_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable4",
+      preferred = c("Financial_Quarter", "Month")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("bars2_scope"))
 
@@ -168,7 +173,7 @@ mod_bars2_server <- function(id, rv, pins) {
         input$Tab13Variable1,
         input$Tab13Variable2,
         input$Tab13Variable3,
-        input$TimeVariable4,
+        time_variable(),
         rv$data
       )
 
@@ -178,7 +183,7 @@ mod_bars2_server <- function(id, rv, pins) {
 
       data_stacked_bar(
         rv$data,
-        input$TimeVariable4,
+        time_variable(),
         input$Tab13Variable1,
         input$Tab13Variable2,
         input$Tab13Variable3
@@ -207,10 +212,6 @@ mod_bars2_server <- function(id, rv, pins) {
         y_max = limits$max
       )
 
-      if (identical(input$Tab13Variable1, "Cat_Income_Band")) {
-        p <- p + ggplot2::theme(axis.text.x = ggplot2::element_blank())
-      }
-
       p
     })
 
@@ -228,7 +229,7 @@ mod_bars2_server <- function(id, rv, pins) {
             "[Session {session_code}] Rendering plotly plot for table 13"
           ))
 
-          plotly::ggplotly(
+          plotly_general(
             table13_plot(),
             tooltip = c("x", "y", "fill")
           ) |>
@@ -240,7 +241,7 @@ mod_bars2_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable4 = input$TimeVariable4,
+          TimeVariable4 = time_variable(),
           GroupVar1 = input$Tab13Variable1,
           GroupVar2 = input$Tab13Variable2,
           NumVar = input$Tab13Variable3,
@@ -249,7 +250,7 @@ mod_bars2_server <- function(id, rv, pins) {
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Stacked bar: {input$Tab13Variable3} by {input$Tab13Variable2} & {input$Tab13Variable1} over {input$TimeVariable4}"
+        "Stacked bar: {input$Tab13Variable3} by {input$Tab13Variable2} & {input$Tab13Variable1} over {time_variable()}"
       )),
       pins = pins
     )

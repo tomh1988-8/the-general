@@ -61,7 +61,7 @@ mod_areas_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable6"),
                 label = "Choose a time variable:",
-                choices = c("Year_Quarter"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -99,6 +99,12 @@ mod_areas_ui <- function(id) {
 mod_areas_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable6",
+      preferred = c("Year_Quarter", "Financial_Year", "Year"),
+      allowed = c("Year_Quarter", "Financial_Year", "Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("areas1_scope"))
 
@@ -149,7 +155,7 @@ mod_areas_server <- function(id, rv, pins) {
       shiny::req(
         input$Tab15Variable1,
         input$Tab15Variable2,
-        input$TimeVariable6,
+        time_variable(),
         rv$data
       )
 
@@ -159,7 +165,7 @@ mod_areas_server <- function(id, rv, pins) {
 
       data_stacked_area(
         data = rv$data,
-        time_var = input$TimeVariable6,
+        time_var = time_variable(),
         group_var = input$Tab15Variable1,
         num_var = input$Tab15Variable2
       )
@@ -169,7 +175,7 @@ mod_areas_server <- function(id, rv, pins) {
       shiny::req(
         input$Tab15Variable1,
         input$Tab15Variable2,
-        input$TimeVariable6
+        time_variable()
       )
 
       limits <- y_axis_limits()
@@ -180,7 +186,7 @@ mod_areas_server <- function(id, rv, pins) {
 
       plot_stacked_area(
         df = table15_data(),
-        time_var = input$TimeVariable6,
+        time_var = time_variable(),
         group_var = input$Tab15Variable1,
         num_var = input$Tab15Variable2,
         y_min = limits$min,
@@ -195,14 +201,14 @@ mod_areas_server <- function(id, rv, pins) {
           shiny::req(
             input$Tab15Variable1,
             input$Tab15Variable2,
-            input$TimeVariable6
+            time_variable()
           )
 
           logger::log_info(glue::glue(
             "[Session {session_code}] Rendering Plotly for table 15"
           ))
 
-          plotly::ggplotly(
+          plotly_general(
             table15_plot(),
             tooltip = c("x", "y", "fill")
           )
@@ -213,7 +219,7 @@ mod_areas_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable6 = input$TimeVariable6,
+          TimeVariable6 = time_variable(),
           GroupingVar = input$Tab15Variable1,
           NumericVar = input$Tab15Variable2,
           YAxisMin = limits$min,
@@ -221,7 +227,7 @@ mod_areas_server <- function(id, rv, pins) {
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Stacked area: {input$Tab15Variable2} by {input$Tab15Variable1} over {input$TimeVariable6}"
+        "Stacked area: {input$Tab15Variable2} by {input$Tab15Variable1} over {time_variable()}"
       )),
       pins = pins
     )

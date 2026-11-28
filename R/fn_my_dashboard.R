@@ -62,19 +62,25 @@ dashboard_pin_table_data <- function(pin_list, ns = identity) {
   )
 }
 
-#' Resolve dashboard area percentage time variable
-#' @keywords internal
-dashboard_pin_area_percent_time_var <- function(time_variable) {
-  if (identical(time_variable, "Year")) {
-    "Year"
-  } else {
-    "Year_Quarter"
+dashboard_pin_validate <- function(pin, data) {
+  spec <- dashboard_r_scripts_spec(pin)
+  required <- unlist(spec[intersect(
+    names(spec), c("time", "value", "group", "group2", "x", "y", "year_column")
+  )], use.names = FALSE)
+  missing <- setdiff(required, names(data))
+  if (length(missing)) {
+    stop(paste0(
+      "Pinned view needs unavailable columns: ", paste(missing, collapse = ", "),
+      ". Recreate the view for this dataset."
+    ), call. = FALSE)
   }
+  invisible(TRUE)
 }
 
 #' Build dashboard pin data
 #' @keywords internal
 dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
+  dashboard_pin_validate(pin, rv_data)
   params <- pin$params
 
   switch(
@@ -120,7 +126,7 @@ dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
     ),
     "area_percent" = data_proportional_area(
       data = rv_data,
-      time_var = dashboard_pin_area_percent_time_var(params$TimeVariable7),
+      time_var = params$TimeVariable7,
       group_var = params$GroupingVar
     ),
     "scatter" = data_scatter_grouped(
@@ -133,7 +139,8 @@ dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
       data = rv_data,
       group_var = params$GroupVar,
       num_var = params$NumVar,
-      fy_choice = as.character(params$Year)
+      fy_choice = as.character(params$Year),
+      year_column = params$YearColumn %||% "Financial_Year"
     ),
     stop("Unsupported pin type: ", pin$type)
   )

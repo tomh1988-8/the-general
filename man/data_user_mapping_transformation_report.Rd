@@ -8,7 +8,8 @@ data_user_mapping_transformation_report(
   mapping,
   standardized_data,
   rows_dropped = 0L,
-  parse_failures = tibble::tibble()
+  parse_failures = tibble::tibble(),
+  helper_fields_created = character()
 )
 }
 \description{

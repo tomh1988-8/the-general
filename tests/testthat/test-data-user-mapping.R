@@ -45,6 +45,110 @@ testthat::test_that("canonical upload ingestion keeps only selected columns", {
   testthat::expect_equal(contract$status, "ready")
 })
 
+testthat::test_that("financial-year input supports time analysis without invented dates", {
+  raw <- tibble::tibble(
+    Period = c("2023/24", "1999-00", "2023-2024", "2000-01"),
+    Region = c("North", "South", "North", "South"),
+    Entries = c("10", "20", "30", "40")
+  )
+  contract <- data_ingest_uploaded_sheet(
+    raw, source_name = "annual-example", time_column = "Period",
+    time_kind = "financial_year", numeric_columns = "Entries",
+    categorical_columns = "Region"
+  )
+
+  testthat::expect_equal(contract$status, "ready")
+  testthat::expect_named(
+    contract$standardized_data, c("Financial_Year", "Num_entries", "Cat_region")
+  )
+  testthat::expect_equal(
+    as.character(contract$standardized_data$Financial_Year),
+    c("2023-24", "1999-00", "2023-24", "2000-01")
+  )
+  testthat::expect_equal(
+    levels(contract$standardized_data$Financial_Year),
+    c("1999-00", "2000-01", "2023-24")
+  )
+  testthat::expect_length(contract$validation$variable_sets$date_vars, 0L)
+  testthat::expect_equal(
+    contract$capabilities$available_vars$time_vars, "Financial_Year"
+  )
+  testthat::expect_true(contract$capabilities$capability_flags$supports_time_series)
+  testthat::expect_equal(contract$transformation_report$time_kind, "financial_year")
+  testthat::expect_length(contract$transformation_report$helper_fields_created, 0L)
+})
+
+testthat::test_that("calendar-year input retains actual years without financial helpers", {
+  contract <- data_ingest_uploaded_sheet(
+    tibble::tibble(Year = c("2023", "2024"), Region = c("North", "North"), Cases = c("5", "8")),
+    source_name = "year-example", time_column = "Year", time_kind = "calendar_year",
+    numeric_columns = "Cases", categorical_columns = "Region"
+  )
+  testthat::expect_equal(contract$status, "ready")
+  testthat::expect_named(contract$standardized_data, c("Year", "Num_cases", "Cat_region"))
+  testthat::expect_equal(contract$standardized_data$Year, c(2023L, 2024L))
+  testthat::expect_equal(contract$capabilities$available_vars$time_vars, "Year")
+  testthat::expect_length(contract$validation$variable_sets$date_vars, 0L)
+})
+
+testthat::test_that("publication missing markers become NA consistently across selected roles", {
+  markers <- c("", "NA", "na", " [Z] ", "(z)", "[x]", "(X)",
+               "Data not available", "DATA NOT ACCESSIBLE", "not applicable")
+  raw <- tibble::tibble(
+    Date = c("2024-04-01", markers),
+    Value = c("0", markers),
+    Label = c("Z", markers),
+    Region = rep("North", length(markers) + 1L)
+  )
+  contract <- data_ingest_uploaded_sheet(
+    raw, source_name = "missing-example", date_column = "Date",
+    numeric_columns = "Value", categorical_columns = c("Label", "Region")
+  )
+  clean <- contract$standardized_data
+  testthat::expect_equal(nrow(clean), nrow(raw))
+  testthat::expect_true(all(is.na(clean$Date_date[-1])))
+  testthat::expect_true(all(is.na(clean$Num_value[-1])))
+  testthat::expect_true(all(is.na(clean$Cat_label[-1])))
+  testthat::expect_equal(clean$Num_value[1], 0)
+  testthat::expect_false(is.na(clean$Cat_label[1]))
+  testthat::expect_equal(nrow(contract$transformation_report$parse_failures), 0L)
+})
+
+testthat::test_that("annual labels cannot become invented full dates", {
+  raw <- tibble::tibble(
+    Date = c("Apr 2023 to Mar 2024", "2001-02", "2024-04-15"),
+    Value = c("10", "20", "30"), Label = rep("North", 3)
+  )
+  contract <- data_ingest_uploaded_sheet(
+    raw, source_name = "date-review", date_column = "Date",
+    numeric_columns = "Value", categorical_columns = "Label"
+  )
+  testthat::expect_equal(
+    contract$standardized_data$Date_date,
+    as.Date(c(NA_character_, NA_character_, "2024-04-15"))
+  )
+  testthat::expect_equal(contract$transformation_report$parse_failures$failed_count, 2L)
+})
+
+testthat::test_that("invalid or mixed annual labels are reported and missing reasons are not guessed", {
+  raw <- tibble::tibble(
+    Period = c("1999-00", "2023/24", "2023-26", "2024", "2024-01", "(z)", "NA", ""),
+    Value = as.character(1:8),
+    Label = c("[b]", "Z", "NA Road", "Data not accessible today", rep("North", 4))
+  )
+  result <- data_ingest_uploaded_sheet(
+    raw, "mixed-annual", time_column = "Period", time_kind = "financial_year",
+    numeric_columns = "Value", categorical_columns = "Label"
+  )
+  testthat::expect_equal(
+    as.character(result$standardized_data$Financial_Year),
+    c("1999-00", "2023-24", rep(NA_character_, 6))
+  )
+  testthat::expect_equal(result$transformation_report$parse_failures$failed_count, 3L)
+  testthat::expect_true(all(!is.na(result$standardized_data$Cat_label[1:4])))
+  testthat::expect_equal(result$capabilities$available_vars$time_vars, "Financial_Year")
+})
+
 testthat::test_that("extra migration arguments do not alter selected mapping", {
   raw_data <- tibble::tibble(
     Event_Date = c("2024-01-01", "2024-01-02"),

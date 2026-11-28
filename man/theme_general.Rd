@@ -4,7 +4,10 @@
 \alias{theme_general}
 \title{Shared Custom Theme for Plots}
 \usage{
-theme_general()
+theme_general(x_angle = 0)
+}
+\arguments{
+\item{x_angle}{Rotation of X-axis tick labels in degrees.}
 }
 \description{
 Shared Custom Theme for Plots

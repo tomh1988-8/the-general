@@ -37,7 +37,7 @@
     <h1>Statistics guide</h1>
     <p class="subtitle">Know what each view calculates.</p>
     <p class="intro">Definitions, populations and limitations, with worked examples from the verified app exports.</p>
-    <p class="version">Reviewed 23 September 2026 · Column review board &amp; readable R exports</p>
+    <p class="version">Reviewed 28 November 2026 · Annual periods, chart display &amp; R/Quarto exports</p>
   </div>
   <section id="choose">
 <h2>Choose a statistic that fits the question</h2>
@@ -61,7 +61,7 @@
 <div class="table-wrap" role="region" tabindex="0" aria-label="A denominator example"><table><caption>A denominator example</caption><thead><tr><th scope="col">Within one period and group</th><th scope="col">Count</th><th scope="col">Row percentage</th></tr></thead><tbody><tr><td>Category A</td><td>30</td><td>30 / 40 × 100 = 75%</td></tr><tr><td>Category B</td><td>10</td><td>10 / 40 × 100 = 25%</td></tr></tbody></table></div>
 <p>Do not average percentages from different-sized groups as if their denominators were equal. Combine the counts and divide by the combined denominator when the populations are comparable and non-overlapping.</p>
 <p>The percentage helpers can retain missing categories as NA-labelled rows or columns, unlike Frequencies. They complete missing combinations with zero counts. The one-group percentage table reports zero percentages for empty completed rows; the two-group version can retain <code>NaN</code> from a zero denominator. An empty row is no evidence of a true zero population share.</p>
-<p><strong>Percentage areas</strong> count rows within each Year_Quarter after removing missing groups and the NA/Other labels described below. Their <code>n</code> is the period total repeated for each category, so do not sum it across categories. Displayed percentages are rounded to two decimals and may total 99.99 or 100.01.</p>
+<p><strong>Percentage areas</strong> count rows within each selected time period after removing missing groups and the NA/Other labels described below. Their <code>n</code> is the period total repeated for each category, so do not sum it across categories. Displayed percentages are rounded to two decimals and may total 99.99 or 100.01.</p>
 </section>
 
 <section id="averages">
@@ -83,11 +83,11 @@
 <tr><td>Averages tables</td><td>Exclude zero and missing values; keep negatives.</td><td>Current Home population; no NA/Other substring exclusion for grouping labels.</td></tr>
 <tr><td>Single line</td><td>Positive measurements; 20% trimmed mean.</td><td>By selected time; may add the full mapped population for comparison.</td></tr>
 <tr><td>Grouped lines</td><td>Positive measurements; 20% trimmed mean.</td><td>Remove missing groups and NA/Other labels from group series. All uses the full mapped population, including those labels.</td></tr>
-<tr><td>All bar types</td><td>Positive measurements; ordinary mean.</td><td>Final ordered period; remove missing groups and NA/Other labels from each selected grouping field.</td></tr>
-<tr><td>Stacked areas</td><td>Positive measurements; ordinary mean.</td><td>By Year_Quarter; remove missing groups and NA/Other labels.</td></tr>
-<tr><td>Percentage areas</td><td>No numeric eligibility filter.</td><td>By Year_Quarter; remove missing groups and NA/Other labels before calculating shares.</td></tr>
+<tr><td>All bar types</td><td>Positive measurements; ordinary mean.</td><td>Latest retained annual year, or final ordered month/financial quarter; remove missing groups and NA/Other labels from each selected grouping field.</td></tr>
+<tr><td>Stacked areas</td><td>Positive measurements; ordinary mean.</td><td>By the selected calendar quarter, calendar year or financial year; remove missing groups and NA/Other labels.</td></tr>
+<tr><td>Percentage areas</td><td>No numeric eligibility filter.</td><td>By the selected calendar quarter, calendar year or financial year; remove missing groups and NA/Other labels before calculating shares.</td></tr>
 <tr><td>Scatterplots</td><td>Keep complete x/y pairs, including zero and negative values.</td><td>Remove missing groups; keep NA/Other text labels; sample at most 1,000 rows.</td></tr>
-<tr><td>Density</td><td>Positive measurements, then pooled 5th–95th percentile trimming.</td><td>Selected financial year, complete group/value pairs; keep NA/Other text labels.</td></tr>
+<tr><td>Density</td><td>Positive measurements, then pooled 5th–95th percentile trimming.</td><td>Selected financial or calendar year, complete group/value pairs; keep NA/Other text labels.</td></tr>
 </tbody></table></div>
 <p><strong>NA/Other is a broad substring rule.</strong> A case-insensitive match anywhere in a label removes it from the affected views. It can therefore remove a genuine label such as “Canada”, as well as “Other group” or “NA team”. This rule is documented here so it can be evaluated; it is not a recommendation for cleaning categories.</p>
 <p><strong>Legacy measurement-name exceptions are case-sensitive.</strong> Single lines retain non-positive values for the exact name <code>Num_Surplus</code>; several other helpers use the exact name <code>Surplus</code>. Current mapping normally creates names such as <code>Num_surplus</code>, so naming an uploaded column “Surplus” does not reliably activate an exception. Compare the code and exported settings before using these paths.</p>
@@ -102,16 +102,16 @@
 
 <section id="bars-areas">
 <h2>Read bars and areas</h2>
-<p><strong>Simple and grouped bars</strong> compare arithmetic means. The current period rule takes the final factor level: March for Month and Q4 for Financial_Quarter. It does not search for the most recent period with data. If that level has no eligible observations, the result can be empty.</p>
+<p><strong>Simple and grouped bars</strong> compare arithmetic means. Month and Financial_Quarter use the final factor level: March or Q4. Those views do not search for the most recent period with data, so the result can be empty. Calendar-year and financial-year views use the latest year retained by the current Home filter.</p>
 <p><strong>Stacked bars and stacked areas</strong> add subgroup means visually. Their top edge is a sum of means, not a sum of raw measurements or a pooled mean. If groups have different sizes, those are especially different quantities. Use grouped bars or lines when the question is a comparison of group means rather than their sum.</p>
-<p><strong>Percentage areas</strong> show group shares of row counts within each calendar quarter. They do not show the shares of a monetary amount or any other numeric measurement. A larger area band can result from changes in either the numerator or the other groups in its denominator.</p>
-<p>Exported stacked-area scripts complete absent group/period combinations with display zeros to draw the stack. Their saved analysis CSV preserves the observed summaries. A display zero is not a measured zero. Lines and filled areas between observed periods are visual connections, not estimated observations or forecasts.</p>
+<p><strong>Percentage areas</strong> show group shares of row counts within each selected calendar quarter, calendar year or financial year. They do not show the shares of a monetary amount or any other numeric measurement. A larger area band can result from changes in either the numerator or the other groups in its denominator.</p>
+<p>Exported stacked-area R scripts and Quarto reports complete absent group/period combinations with display zeros to draw the stack. Their saved analysis CSV preserves the observed summaries. A display zero is not a measured zero. Lines and filled areas between observed periods are visual connections, not estimated observations or forecasts.</p>
 <p>Changing y-axis limits zooms the view. It does not recalculate means, remove rows from the underlying summary, or make scales comparable across separate figures. Use consistent scales when making visual comparisons.</p>
 </section>
 
 <section id="scatter">
 <h2>Read scatterplots and fitted lines</h2>
-<p>Each point is a complete x/y observation coloured by group. If there are more than 1,000 complete rows, the app samples 1,000 without replacement before plotting. The fitted line therefore also uses that sample. The live app does not fix the sample seed; the exported script sets seed 42 for repeatable results.</p>
+<p>Each point is a complete x/y observation coloured by group. If there are more than 1,000 complete rows, the app samples 1,000 without replacement before plotting. The fitted line therefore also uses that sample. The live app does not fix the sample seed; R and Quarto exports set seed 42 for repeatable results.</p>
 <p>The dashed line is an ordinary least-squares fit of y on x within each group. It describes an association and is not evidence that x causes y. The graph hides confidence bands and does not report coefficients, p-values or model diagnostics.</p>
 <p>Check for non-linearity, outliers, small groups and repeated observations. A nearly constant x or very small group may not support a useful line. Perform a separate model assessment if you need inference, prediction or adjustment for other variables.</p>
 <p class="source">Method reference: <a href="https://ggplot2.tidyverse.org/reference/geom_smooth.html">ggplot2 geom_smooth()</a>. The sample limit and fixed export seed are application choices.</p>
@@ -119,7 +119,7 @@
 
 <section id="density">
 <h2>Read density plots and percentile trimming</h2>
-<p>Select one Financial_Year, a grouping column and a measurement. The app removes missing group/value pairs, applies the measurement rule, calculates the 5th and 95th percentiles across all eligible groups together, then retains values between those cutoffs inclusive. It uses R's default quantile method, type 7.</p>
+<p>Select one year, a grouping column and a measurement. Density uses Financial_Year when available, otherwise Year for calendar-year-only data. The app removes missing group/value pairs, applies the measurement rule, calculates the 5th and 95th percentiles across all eligible groups together, then retains values between those cutoffs inclusive. It uses R's default quantile method, type 7.</p>
 <p>The trimmed rows feed one kernel density curve per group. Each curve has area one: a taller peak means values are more concentrated near that location, not that the group has more observations. The bandwidth controls smoothing, and the curve can extend beyond the observed range.</p>
 <p>The percentile cuts are pooled, so different groups can lose different proportions of their rows. Ties at the cutoffs can change the fraction retained, and some large values can remain. Do not assume this removes exactly 10% of every group or eliminates every outlier.</p>
 <figure><img src="images/density.png" alt="Verified density export showing distributions for 0012, East, Na Team, Other Group and West; some large values remain after pooled trimming." width="2700" height="1650" loading="lazy"><figcaption>The verified example retains 90 of 100 eligible rows using cutoffs 16.95 and 1019.05. NA/Other text groups are retained in this view, unlike the bars.</figcaption></figure>
@@ -129,17 +129,18 @@
 <section id="limits">
 <h2>Known limitations to consider</h2>
 <div class="table-wrap" role="region" tabindex="0" aria-label="Current limitations and their scope"><table><caption>Current limitations and their scope</caption><thead><tr><th scope="col">Issue</th><th scope="col">What it affects</th><th scope="col">Practical response</th></tr></thead><tbody>
-<tr><td>Legacy Year conversion</td><td>The percentage-area helper's Year path calculates integer Year + 2018. A modern 2024 value becomes 4042. Export tests preserve this legacy behaviour.</td><td>The current area UI offers only Year_Quarter. Do not expose or reuse the Year path without correcting and testing its semantics.</td></tr>
+<tr><td>Annual periods</td><td>Calendar years and financial years retain their actual labels in charts, R scripts and Quarto reports. Annual inputs do not create unsupported finer periods.</td><td>A financial year spans two calendar years. Use its own label rather than assigning all observations to either calendar year.</td></tr>
+<tr><td>Large groupings</td><td>More than 20 observed categories in any selected grouping field replaces the graph with guidance. Tables and analysis CSVs retain the results.</td><td>Use Home filters to select fewer groups, or inspect Table view. The generated All comparison does not count towards the limit.</td></tr>
 <tr><td>Different exclusion rules</td><td>Zeros, negatives, missing groups and NA/Other labels are handled differently between views.</td><td>State the population and rule with a result; review the eligibility table before comparing views.</td></tr>
 <tr><td>Final-level bars</td><td>A month or quarter label can exist as a factor level without observations.</td><td>Check the resulting table and input period coverage; do not describe it as “latest observed”.</td></tr>
 <tr><td>Small samples</td><td>Unstable means, regressions and density estimates. n is not a measure of representativeness.</td><td>Show counts and underlying data. The count colours (≤100, 101–300, &gt;300) are display bands only.</td></tr>
 <tr><td>Automatic cleaning</td><td>Ambiguous dates, number formats, missing tokens and case-folded labels can change interpretation.</td><td>Inspect the mapped CSV and resolve unit or coding ambiguities before analysis.</td></tr>
 <tr><td>Structural validation is limited</td><td>A “safe for summary” measure only needs at least one finite numeric value. That is not a complete statistical data-quality assessment.</td><td>Check the remaining values and the analysis context, especially non-finite values and invalid codes.</td></tr>
 </tbody></table></div>
-<p>This guide records the implemented methods, including their limitations. The 23 September 2026 tests verified exporter agreement with those methods; agreement is not proof that every existing method is appropriate for a new question.</p>
+<p>This guide records the implemented methods, including their limitations. The bundled example retains its 23 September 2026 validation; current export checks are recorded in the <a href="developer.html#testing">developer manual</a>. Agreement with the app is not proof that a method is appropriate for a new question.</p>
 </section>
 
-  <footer class="page-footer"><p>Continue reading: <a href="index.html">User guide</a> · <a href="developer.html">Developer manual</a></p><p>The General · Documentation snapshot, September 2026</p></footer>
+  <footer class="page-footer"><p>Continue reading: <a href="index.html">User guide</a> · <a href="developer.html">Developer manual</a></p><p>The General · Documentation reviewed 28 November 2026</p></footer>
 </main>
 </div>
 </body>

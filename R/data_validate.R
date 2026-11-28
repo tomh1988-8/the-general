@@ -205,7 +205,7 @@ data_validate_usable_for_grouping <- function(
   derived,
   distinct_ratio
 ) {
-  if (!(role %in% c("dimension", "date")) && !derived) {
+  if (!(role %in% c("dimension", "date", "period")) && !derived) {
     return(FALSE)
   }
 
@@ -269,6 +269,7 @@ data_validate_checks <- function(
     "has_valid_dimension"   , has_valid_dimension   , "At least one dimension-like column is available"    ,
     "has_valid_measure"     , has_valid_measure     , "At least one numeric measure is safe for summaries" ,
     "has_valid_date"        , has_valid_date        , "At least one parsed date field is available"        ,
+    "has_valid_time"        , has_valid_date || any(validated_columns$role == "period" & validated_columns$non_missing_count > 0L), "At least one date or annual period is available",
     "has_grouping_columns"  , has_grouping_columns  , "At least one grouping column is usable"             ,
     "has_summary_measures"  , has_summary_measures  , "At least one measure can be summarized safely"
   )
@@ -281,6 +282,13 @@ data_validate_checks <- function(
 #' @return A named list of validated variable vectors.
 data_validate_variable_sets <- function(validated_columns) {
   list(
+    time_vars = validated_columns |>
+      dplyr::filter(
+        role == "period" | derived,
+        column %in% data_time_period_names(),
+        non_missing_count > 0L
+      ) |>
+      dplyr::pull(column),
     date_vars = validated_columns |>
       dplyr::filter(usable_as_date) |>
       dplyr::pull(column),

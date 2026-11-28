@@ -35,6 +35,9 @@ jobs:
           r-version: renv
           use-public-rspm: true
 
+      - name: Set up Quarto for standalone export regression tests
+        uses: quarto-dev/quarto-actions/setup@v2
+
       - name: Restore renv packages
         uses: r-lib/actions/setup-renv@v2
 

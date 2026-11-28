@@ -36,7 +36,7 @@ r_script_pins <- function() {
     make_pin("bar_stacked", list(TimeVariable4 = "Month", GroupVar1 = "Cat_group", GroupVar2 = "Cat_subgroup", NumVar = "Num_value")),
     make_pin("bar_grouped", list(TimeVariable5 = "Month", GroupVar1 = "Cat_group", GroupVar2 = "Cat_subgroup", NumVar = "Num_value")),
     make_pin("area_stacked", list(TimeVariable6 = "Year_Quarter", GroupingVar = "Cat_group", NumericVar = "Num_value")),
-    make_pin("area_percent", list(TimeVariable7 = "Financial_Quarter", GroupingVar = "Cat_group")),
+    make_pin("area_percent", list(TimeVariable7 = "Year_Quarter", GroupingVar = "Cat_group")),
     make_pin("scatter", list(GroupVar = "Cat_group", X = "Num_x", Y = "Num_y", YAxisMin = 0, YAxisMax = 800)),
     make_pin("density", list(GroupVar = "Cat_group", NumVar = "Num_value", Year = "2024-25"))
   )

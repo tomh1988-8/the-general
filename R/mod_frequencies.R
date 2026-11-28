@@ -22,12 +22,7 @@ mod_frequencies_ui <- function(id) {
           shinyWidgets::pickerInput(
             inputId = ns("Variable1"),
             label = "Choose a time variable:",
-            choices = c(
-              "Month",
-              "Financial_Quarter",
-              "DOTW",
-              "Financial_Year"
-            ),
+            choices = character(),
             multiple = FALSE,
             options = list(
               `style` = "btn-light btn-sm",
@@ -63,6 +58,11 @@ mod_frequencies_ui <- function(id) {
 mod_frequencies_server <- function(id, rv) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "Variable1",
+      preferred = c("Month", "Financial_Quarter", "DOTW", "Financial_Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("frequencies_scope"))
 
@@ -88,13 +88,13 @@ mod_frequencies_server <- function(id, rv) {
     })
 
     table_data <- shiny::reactive({
-      shiny::req(input$Variable1, input$Variable2, rv$data)
+      shiny::req(time_variable(), input$Variable2, rv$data)
 
       logger::log_info(glue::glue(
-        "[Session {session_code}] Tab 1: Generating table data for variables {input$Variable1} and {input$Variable2}"
+        "[Session {session_code}] Tab 1: Generating table data for variables {time_variable()} and {input$Variable2}"
       ))
 
-      data <- data_freq_table(rv$data, input$Variable1, input$Variable2)
+      data <- data_freq_table(rv$data, time_variable(), input$Variable2)
 
       logger::log_info(glue::glue(
         "[Session {session_code}] Tab 1: Table data generated successfully"
