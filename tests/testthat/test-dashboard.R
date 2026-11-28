@@ -195,3 +195,28 @@ testthat::test_that("dashboard R script zip writer creates one script per pin", 
   testthat::expect_true(file.exists(out_file))
   testthat::expect_gt(file.info(out_file)$size, 0)
 })
+
+test_that("the dashboard Quarto download includes current filtered rows and full line reference data", {
+  fixture <- r_script_fixture()
+  rv <- shiny::reactiveValues(data = fixture$filtered, unfiltered = fixture$all)
+  pins <- shiny::reactiveVal(r_script_pins()[1:2])
+  directory <- withr::local_tempdir()
+  shiny::testServer(mod_my_dashboard_server, args = list(rv = rv, pins = pins), {
+    archive <- output$export_dashboard_quarto
+    expect_match(basename(archive), "^dashboard-quarto-[0-9-]+[.]zip$")
+    utils::unzip(archive, exdir = directory)
+    filtered <- readr::read_csv(file.path(directory, "dashboard_data.csv"), show_col_types = FALSE)
+    reference <- readr::read_csv(file.path(directory, "dashboard_all_data.csv"), show_col_types = FALSE)
+    expect_equal(nrow(filtered), 192L)
+    expect_equal(unique(filtered$Cat_subgroup), "Alpha")
+    expect_equal(nrow(reference), 384L)
+    expect_setequal(unique(reference$Cat_subgroup), c("Alpha", "Beta"))
+
+    # Pins are recipes; a later download must use the newly selected population.
+    rv$data <- fixture$all
+    utils::unzip(output$export_dashboard_quarto, exdir = directory)
+    current <- readr::read_csv(file.path(directory, "dashboard_data.csv"), show_col_types = FALSE)
+    expect_equal(nrow(current), 384L)
+    expect_equal(sum(endsWith(utils::unzip(archive, list = TRUE)$Name, ".qmd")), 2L)
+  })
+})

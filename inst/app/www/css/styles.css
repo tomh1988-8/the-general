@@ -4126,7 +4126,8 @@ table.dataTable tbody tr:hover td {
 /* Dashboard preview export buttons                                            */
 /* -------------------------------------------------------------------------- */
 
-.general-dashboard-page .general-dashboard-r-scripts-download {
+.general-dashboard-page .general-dashboard-r-scripts-download,
+.general-dashboard-page .general-dashboard-quarto-download {
   border: 1px solid #000 !important;
 }
 

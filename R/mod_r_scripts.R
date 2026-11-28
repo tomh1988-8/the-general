@@ -326,7 +326,7 @@ plot <- ggplot(analysis_data, aes(value, fill = group)) +
   )
 }
 
-dashboard_r_scripts_script_text <- function(
+dashboard_r_scripts_sections <- function(
   pin, index, data_file = "your-downloaded-dashboard-data.csv",
   reference_file = data_file, data = NULL, data_unfiltered = NULL
 ) {
@@ -367,83 +367,110 @@ dashboard_r_scripts_script_text <- function(
     "reference_data <- read_analysis_data(reference_file)"
   ) else paste0("dashboard_data <-\n", sub("    path,", "    data_file,", importer, fixed = TRUE))
 
+  list(
+    packages = c(
+      "library(dplyr)", "library(tidyr)", "library(ggplot2)", "library(stringr)",
+      "# readr is called explicitly below. No Shiny or thegeneral installation is needed."
+    ),
+    settings = settings,
+    preparing = c(
+      "# Read text first so categorical codes such as 0012 keep their leading zeros.",
+      "# Parse only the mapped numeric measures. Rename columns to readable roles.",
+      import,
+      if (!is.null(spec$time) && is.null(time_levels))
+        "time_levels <- if (is.factor(dashboard_data$period)) levels(dashboard_data$period) else as.character(sort(unique(na.omit(dashboard_data$period))))",
+      if (type %in% c("area_stacked", "area_percent")) c(
+        "# Keep actual year/quarter spacing without inventing observation dates.",
+        paste0("time_positions <- ", switch(spec$time,
+          Year = "as.integer(time_levels)",
+          Financial_Year = "as.integer(substr(time_levels, 1, 4))",
+          Year_Quarter = "as.integer(substr(time_levels, 1, 4)) + (as.integer(substr(time_levels, 7, 7)) - 1) / 4",
+          "seq_along(time_levels)"
+        )),
+        "if (is.null(axis_breaks)) {",
+        "  axis_breaks <- time_positions",
+        "  axis_labels <- time_levels",
+        "}"
+      )
+    ),
+    analysing = dashboard_r_scripts_analysis(type, spec),
+    plotting = c(
+      "# The General's palette, in the same order as the dashboard.",
+      paste0("palette <- ", dashboard_r_scripts_literal(general_palette())), "",
+      "# Abbreviate axis labels only; the measurements keep their original units.",
+      setting("label_y_axis", plot_axis_number_labels), "",
+      dashboard_r_scripts_plot(type), "",
+      if (is_line) c(
+        "if (!is.null(axis_breaks)) {",
+        paste0("  plot <- plot + ", if (identical(spec$time, "Year")) "scale_x_continuous" else "scale_x_discrete",
+               "(breaks = axis_breaks, labels = axis_labels)"),
+        "}", ""
+      ),
+      "plot <- plot +",
+      "  scale_y_continuous(labels = label_y_axis) +",
+      if (type %in% c("line_single", "scatter")) "  theme_bw(base_size = 15) +" else
+        "  theme_classic(base_size = 15) +",
+      "  theme(",
+      "    text = element_text(colour = \"#333333\"),",
+      "    axis.text = element_text(colour = \"#333333\"),",
+      if (type %in% c("bar_simple", "bar_stacked", "bar_grouped", "area_stacked", "area_percent"))
+        "    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1),",
+      "    legend.text = element_text(size = 10)",
+      "  ) +",
+      "  labs(title = plot_title)", "",
+      if (type != "density") c(
+        "if (!all(is.na(y_limits))) {",
+        "  plot <- plot + coord_cartesian(ylim = y_limits)", "}", ""
+      ),
+      if (!is.null(spec$group)) c(
+        "# Keep every calculated row; replace only an overcrowded graph.",
+        setting("group_limit_message", plot_group_limit_message), "",
+        setting("group_limit_plot", plot_group_limit_notice), "",
+        paste0("group_message <- group_limit_message(",
+               if (type == "line_grouped") "group_summary" else "analysis_data", ", ",
+               dashboard_r_scripts_literal(c("group", if (!is.null(spec$group2)) "subgroup")),
+               ")"),
+        "if (!is.null(group_message)) plot <- group_limit_plot(group_message)", ""
+      )
+    ),
+    exporting = c(
+      "# Save the calculated values as well as the image so the result is inspectable.",
+      "readr::write_csv(analysis_data, paste0(output_prefix, \"_data.csv\"), na = \"\")",
+      "ggsave(", "  filename = paste0(output_prefix, \".png\"),", "  plot = plot,",
+      "  width = 9, height = 5.5, units = \"in\", dpi = 300", ")", "",
+      "if (interactive()) print(plot)"
+    )
+  )
+}
+
+dashboard_r_scripts_script_text <- function(
+  pin, index, data_file = "your-downloaded-dashboard-data.csv",
+  reference_file = data_file, data = NULL, data_unfiltered = NULL
+) {
+  sections <- dashboard_r_scripts_sections(
+    pin, index, data_file, reference_file, data, data_unfiltered
+  )
+  headings <- c(
+    "# 1. Packages -------------------------------------------------------------",
+    "# 2. Settings -------------------------------------------------------------",
+    "# 3. Read and prepare data ------------------------------------------------",
+    "# 4. Analyse --------------------------------------------------------------",
+    "# 5. Plot -----------------------------------------------------------------",
+    "# 6. Save and display -----------------------------------------------------"
+  )
   text <- c(
     "# The General | standalone dashboard analysis",
     "# Run from the folder containing this script and its CSV files (R >= 4.1).",
     "# The settings reproduce the current dashboard view at download time.",
     "# Use mapped CSV data from the export, not the original uncleaned upload.",
     "# PNG and analysis CSV outputs are written into this working directory.", "",
-    "# 1. Packages -------------------------------------------------------------",
-    "library(dplyr)", "library(tidyr)", "library(ggplot2)", "library(stringr)",
-    "# readr is called explicitly below. No Shiny or thegeneral installation is needed.", "",
-    "# 2. Settings -------------------------------------------------------------", settings, "",
-    "# 3. Read and prepare data ------------------------------------------------",
-    "# Read text first so categorical codes such as 0012 keep their leading zeros.",
-    "# Parse only the mapped numeric measures. Rename columns to readable roles.",
-    import,
-    if (!is.null(spec$time) && is.null(time_levels))
-      "time_levels <- if (is.factor(dashboard_data$period)) levels(dashboard_data$period) else as.character(sort(unique(na.omit(dashboard_data$period))))",
-    if (type %in% c("area_stacked", "area_percent")) c(
-      "# Keep actual year/quarter spacing without inventing observation dates.",
-      paste0("time_positions <- ", switch(spec$time,
-        Year = "as.integer(time_levels)",
-        Financial_Year = "as.integer(substr(time_levels, 1, 4))",
-        Year_Quarter = "as.integer(substr(time_levels, 1, 4)) + (as.integer(substr(time_levels, 7, 7)) - 1) / 4",
-        "seq_along(time_levels)"
-      )),
-      "if (is.null(axis_breaks)) {",
-      "  axis_breaks <- time_positions",
-      "  axis_labels <- time_levels",
-      "}"
-    ),
-    "",
-    "# 4. Analyse --------------------------------------------------------------",
-    dashboard_r_scripts_analysis(type, spec), "",
-    "# 5. Plot -----------------------------------------------------------------",
-    "# The General's palette, in the same order as the dashboard.",
-    paste0("palette <- ", dashboard_r_scripts_literal(general_palette())), "",
-    "# Abbreviate axis labels only; the measurements keep their original units.",
-    setting("label_y_axis", plot_axis_number_labels), "",
-    dashboard_r_scripts_plot(type), "",
-    if (is_line) c(
-      "if (!is.null(axis_breaks)) {",
-      paste0("  plot <- plot + ", if (identical(spec$time, "Year")) "scale_x_continuous" else "scale_x_discrete",
-             "(breaks = axis_breaks, labels = axis_labels)"),
-      "}", ""
-    ),
-    "plot <- plot +",
-    "  scale_y_continuous(labels = label_y_axis) +",
-    if (type %in% c("line_single", "scatter")) "  theme_bw(base_size = 15) +" else
-      "  theme_classic(base_size = 15) +",
-    "  theme(",
-    "    text = element_text(colour = \"#333333\"),",
-    "    axis.text = element_text(colour = \"#333333\"),",
-    if (type %in% c("bar_simple", "bar_stacked", "bar_grouped", "area_stacked", "area_percent"))
-      "    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1),",
-    "    legend.text = element_text(size = 10)",
-    "  ) +",
-    "  labs(title = plot_title)", "",
-    if (type != "density") c(
-      "if (!all(is.na(y_limits))) {",
-      "  plot <- plot + coord_cartesian(ylim = y_limits)", "}", ""
-    ),
-    if (!is.null(spec$group)) c(
-      "# Keep every calculated row; replace only an overcrowded graph.",
-      setting("group_limit_message", plot_group_limit_message), "",
-      setting("group_limit_plot", plot_group_limit_notice), "",
-      paste0("group_message <- group_limit_message(",
-             if (type == "line_grouped") "group_summary" else "analysis_data", ", ",
-             dashboard_r_scripts_literal(c("group", if (!is.null(spec$group2)) "subgroup")),
-             ")"),
-      "if (!is.null(group_message)) plot <- group_limit_plot(group_message)", ""
-    ),
-    "# 6. Save and display -----------------------------------------------------",
-    "# Save the calculated values as well as the image so the result is inspectable.",
-    "readr::write_csv(analysis_data, paste0(output_prefix, \"_data.csv\"), na = \"\")",
-    "ggsave(", "  filename = paste0(output_prefix, \".png\"),", "  plot = plot,",
-    "  width = 9, height = 5.5, units = \"in\", dpi = 300", ")", "",
-    "if (interactive()) print(plot)"
+    unlist(lapply(seq_along(sections), function(i) {
+      lines <- sections[[i]]
+      separator <- if (identical(tail(lines, 1L), "")) character() else ""
+      c(headings[[i]], lines, separator)
+    }))
   )
+  text <- head(text, -1L)
   strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1]]
 }
 
@@ -469,11 +496,17 @@ dashboard_r_scripts_readme <- function(pin_list, bundled = FALSE, comparison = F
 }
 
 dashboard_r_scripts_write_zip <- function(pin_list, file, data = NULL, data_unfiltered = NULL) {
+  dashboard_export_write_zip(pin_list, file, data, data_unfiltered, format = "r")
+}
+
+dashboard_export_write_zip <- function(pin_list, file, data = NULL, data_unfiltered = NULL,
+                                       format = c("r", "quarto")) {
+  format <- match.arg(format)
   if (length(pin_list) == 0L) stop("No dashboard pins to export.", call. = FALSE)
   # Validate pin types before creating a partial download.
   lapply(pin_list, dashboard_r_scripts_spec)
   if (!is.null(data)) lapply(pin_list, dashboard_pin_validate, data = data)
-  out_dir <- tempfile("r_export_")
+  out_dir <- tempfile("dashboard_export_")
   dir.create(out_dir)
   on.exit(unlink(out_dir, recursive = TRUE), add = TRUE)
   bundled <- !is.null(data)
@@ -491,17 +524,25 @@ dashboard_r_scripts_write_zip <- function(pin_list, file, data = NULL, data_unfi
   }
   if (bundled) write_data(data, "dashboard_data.csv")
   if (comparison) write_data(data_unfiltered, "dashboard_all_data.csv")
-  writeLines(dashboard_r_scripts_readme(pin_list, bundled, comparison),
-             file.path(out_dir, "RUN_SCRIPTS.txt"), useBytes = TRUE)
+  if (format == "quarto") {
+    dashboard_quarto_copy_template(out_dir)
+    writeLines(dashboard_quarto_readme(pin_list, bundled, comparison),
+               file.path(out_dir, "RUN_QUARTO.txt"), useBytes = TRUE)
+  } else {
+    writeLines(dashboard_r_scripts_readme(pin_list, bundled, comparison),
+               file.path(out_dir, "RUN_SCRIPTS.txt"), useBytes = TRUE)
+  }
+  text_function <- if (format == "quarto") dashboard_quarto_text else dashboard_r_scripts_script_text
+  filename_function <- if (format == "quarto") dashboard_quarto_filename else dashboard_r_scripts_filename
   for (i in seq_along(pin_list)) {
-    text <- dashboard_r_scripts_script_text(
+    text <- text_function(
       pin_list[[i]], i,
       data_file = if (bundled) "dashboard_data.csv" else "your-downloaded-dashboard-data.csv",
       reference_file = if (comparison) "dashboard_all_data.csv" else "your-downloaded-dashboard-data.csv",
       data = data,
       data_unfiltered = data_unfiltered
     )
-    writeLines(enc2utf8(text), file.path(out_dir, dashboard_r_scripts_filename(pin_list[[i]], i)),
+    writeLines(enc2utf8(text), file.path(out_dir, filename_function(pin_list[[i]], i)),
                useBytes = TRUE)
   }
   file <- file.path(normalizePath(dirname(file), winslash = "/", mustWork = TRUE), basename(file))
@@ -512,7 +553,7 @@ dashboard_r_scripts_write_zip <- function(pin_list, file, data = NULL, data_unfi
   } else {
     old_wd <- setwd(out_dir)
     on.exit(setwd(old_wd), add = TRUE, after = FALSE)
-    utils::zip(zipfile = file, files = files, flags = "-r9Xj")
+    utils::zip(zipfile = file, files = files, flags = "-r9X")
   }
   invisible(file)
 }

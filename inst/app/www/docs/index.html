@@ -136,8 +136,9 @@
 <tr><td>My Dashboard: Export PDF</td><td>A static graph page for each pin.</td></tr>
 <tr><td>My Dashboard: Export Excel</td><td>A worksheet of analysis data for each pin.</td></tr>
 <tr><td>My Dashboard: Export R scripts</td><td>One commented script per pin, mapped input CSVs, and <code>RUN_SCRIPTS.txt</code>.</td></tr>
+<tr><td>My Dashboard: Export Quarto</td><td>One editable <code>.qmd</code> per pin, mapped input CSVs, report styling/configuration and <code>RUN_QUARTO.txt</code>. Render locally to create HTML; the download contains source documents.</td></tr>
 </tbody></table></div>
-<p><strong>Line-chart R exports include the full comparison data.</strong> A ZIP containing lines includes <code>dashboard_all_data.csv</code>, even when Home is filtered. Check that file as well as the filtered CSV when deciding what to share.</p>
+<p><strong>Line-chart R and Quarto exports include the full comparison data.</strong> A ZIP containing lines includes <code>dashboard_all_data.csv</code>, even when Home is filtered. Check that file as well as the filtered CSV when deciding what to share.</p>
 </section>
 
 <section id="r-scripts">
@@ -150,6 +151,10 @@
 </ol>
 <p>Each script has six sections: packages, settings, data preparation, analysis, plotting and saving. Change column names, paths and relevant settings at the top. The scripts use mapped data rather than reimplementing upload cleaning, and do not need Shiny or thegeneral installed.</p>
 <p>The scatter export uses seed 42 to make its sample repeatable; the live app may draw different rows. Matching calculated values does not guarantee pixel-identical styling across exports or machines.</p>
+<h3>Use the Quarto reports</h3>
+<p>Choose <strong>Export Quarto</strong> in the dashboard preview. Extract the whole ZIP and keep its CSVs, <code>_quarto.yml</code>, style and includes beside the <code>.qmd</code> files. Open a source document in VS Code, RStudio or any text editor. It contains the same readable R calculations and settings as the script export.</p>
+<p>Install the <a href="https://quarto.org/docs/get-started/">Quarto CLI</a>, R 4.1 or later, <code>knitr</code>, <code>rmarkdown</code> and the five analysis packages above. In a terminal in the extracted folder, run <code>quarto render</code>, or from R run <code>system2("quarto", "render")</code>. To render one report, give its filename, for example <code>quarto render 01_line_single.qmd</code>. The app itself does not require Quarto.</p>
+<p>Rendered HTML appears under <code>_output/</code> and works offline, with collapsible code, copy buttons and source viewing. Each report also writes its plot PNG and analysis CSV beside the source. Edit the source, then render again to update the results. The download supplies the editable files rather than rendered HTML.</p>
 </section>
 
 <section id="examples">

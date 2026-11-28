@@ -1,6 +1,6 @@
 # The General
 
-The General is a Shiny application for exploring CSV datasets without writing code. Review suggested column roles, filter your data, create tables and plots, and pin useful results to a dashboard. Download commented R scripts to reproduce your analyses.
+The General is a Shiny application for exploring CSV datasets without writing code. Review suggested column roles, filter your data, create tables and plots, and pin useful results to a dashboard. Download commented R scripts or editable Quarto reports to reproduce your analyses.
 
 **[Try the live demo on Posit Connect Cloud](https://01a0d419-4104-c4d7-a2c5-aa9e1cd23e70.share.connect.posit.cloud/)**
 
@@ -24,10 +24,12 @@ This checkout-based workflow includes the example datasets. The developer manual
 1. Upload a CSV or choose an example dataset.
 2. Open **Review columns**, review the suggested dates, numeric and categorical columns, move any misplaced columns, and confirm. Suggestions are editable and can be wrong.
 3. Explore the analysis tabs and apply filters.
-4. Pin results to **My Dashboard**, then preview or download them and their R scripts.
+4. Pin results to **My Dashboard**, then preview or download them, their R scripts or their Quarto reports.
 5. Open **Documentation** on Home for the user, statistics and developer guides.
 
 The guides also work offline from [inst/app/www/docs/index.html](inst/app/www/docs/index.html).
+
+**Export Quarto** downloads a ZIP with one `.qmd` per pin, mapped CSVs and a portable report style. Extract it, then run `quarto render` in that folder with R, the Quarto CLI and the packages listed in `RUN_QUARTO.txt`. HTML is rendered on your machine; the app downloads editable sources. R scripts remain available. Packs containing line charts also include the full mapped data for their comparison series.
 
 ## Develop and test
 
@@ -43,6 +45,8 @@ dir.create("tmp", showWarnings = FALSE)
 options(the_general.log_file = "tmp/test.log")
 testthat::test_local(stop_on_failure = TRUE)
 ```
+
+Install the Quarto CLI to include standalone document-render regressions; CI installs it before running the suite. Wider export scenarios also execute the downloaded documents through knitr in fresh R processes.
 
 Create feature branches from `main` and open pull requests back to `main`. Use descriptive commits, for example `fix: preserve column choices after reopening`. R CI runs on pull requests, pushes to `main`, and manual workflow dispatches. A local commit alone does not start CI.
 

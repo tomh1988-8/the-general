@@ -48,6 +48,8 @@ Imports:
     shinymanager
 Suggests:
     testthat (>= 3.0.0),
-    withr
+    withr,
+    knitr,
+    rmarkdown
 ByteCompile: true
 Config/testthat/edition: 3

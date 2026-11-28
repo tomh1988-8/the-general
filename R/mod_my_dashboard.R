@@ -106,6 +106,11 @@ mod_my_dashboard_server <- function(id, rv, pins) {
             ns("export_dashboard_r_scripts"),
             "Export R scripts",
             class = "btn btn-light general-dashboard-r-scripts-download"
+          ),
+          shiny::downloadButton(
+            ns("export_dashboard_quarto"),
+            "Export Quarto",
+            class = "btn btn-light general-dashboard-quarto-download"
           )
         ),
         shiny::div(
@@ -243,6 +248,34 @@ mod_my_dashboard_server <- function(id, rv, pins) {
 
         logger::log_info(glue::glue(
           "[Session {session_code}] Dashboard R scripts exported | pins={length(pin_list)}"
+        ))
+      },
+      contentType = "application/zip"
+    )
+
+    output$export_dashboard_quarto <- shiny::downloadHandler(
+      filename = function() {
+        paste0("dashboard-quarto-", format(Sys.Date(), "%d-%m-%Y"), ".zip")
+      },
+      content = function(file) {
+        pin_list <- pins()
+
+        shiny::req(length(pin_list) > 0L, rv$data)
+        if (any(vapply(pin_list, function(pin) {
+          pin$type %in% c("line_single", "line_grouped")
+        }, logical(1)))) {
+          shiny::req(rv$unfiltered)
+        }
+
+        dashboard_quarto_write_zip(
+          pin_list = pin_list,
+          file = file,
+          data = rv$data,
+          data_unfiltered = rv$unfiltered
+        )
+
+        logger::log_info(glue::glue(
+          "[Session {session_code}] Dashboard Quarto exported | pins={length(pin_list)}"
         ))
       },
       contentType = "application/zip"
