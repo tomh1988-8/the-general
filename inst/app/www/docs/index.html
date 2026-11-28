@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Upload and review your columns, choose an analysis, and take your results into a dashboard or readable R script.">
+  <meta name="description" content="Upload and review your columns, choose an analysis, and take your results into a dashboard, readable R script or editable Quarto report.">
   <title>User guide | The General</title>
   <link rel="stylesheet" href="docs.css">
 </head>
@@ -27,7 +27,7 @@
 <li><a href="#filters">Apply a filter</a></li>
 <li><a href="#features">Find the right view</a></li>
 <li><a href="#dashboard">Build a dashboard and export</a></li>
-<li><a href="#r-scripts">Use the R scripts</a></li>
+<li><a href="#r-scripts">Use R and Quarto exports</a></li>
 <li><a href="#examples">Try a verified example</a></li>
 <li><a href="#help">Resolve common problems</a></li></ol></nav>
   <p class="contents-note">Works offline.<br>Use Ctrl+F or Cmd+F to find a topic.</p>
@@ -37,8 +37,8 @@
     <p class="eyebrow">Guide 01 / 03</p>
     <h1>User guide</h1>
     <p class="subtitle">From CSV to a result you can explain.</p>
-    <p class="intro">Upload and review your columns, choose an analysis, and take your results into a dashboard or readable R script.</p>
-    <p class="version">Reviewed 28 November 2026 · Annual periods, column review &amp; readable R exports</p>
+    <p class="intro">Upload and review your columns, choose an analysis, and take your results into a dashboard, readable R script or editable Quarto report.</p>
+    <p class="version">Reviewed 28 November 2026 · Annual periods, column review &amp; R/Quarto exports</p>
   </div>
   <section id="start">
 <h2>Start with a question</h2>
@@ -96,7 +96,7 @@
 <tr><td><code>Year_Quarter</code></td><td>Calendar year and calendar quarter.</td><td>2024 Q2 means April-June 2024.</td></tr>
 </tbody></table></div>
 <p><strong>Month combines the same month across years.</strong> Filter to one financial year if that is your intended comparison. Area views offer available calendar quarters, calendar years or financial years, retaining their actual chronological spacing. Annual bars use the latest year retained by the current filter. Month and financial-quarter bars retain their existing final-level rule: March or Q4.</p>
-<p>Crowded time axes show milestones while retaining all plotted observations. Month views use the first observed month of each quarter (April, July, October and January when available); longer quarterly views prefer Q1 each year. Long annual series use aligned intervals, such as every four years, with at most six labels. Standalone R exports retain these milestones as editable axis settings.</p>
+<p>Crowded time axes show milestones while retaining all plotted observations. Month views use the first observed month of each quarter (April, July, October and January when available); longer quarterly views prefer Q1 each year. Long annual series use aligned intervals, such as every four years, with at most six labels. R and Quarto exports retain these milestones as editable axis settings.</p>
 <p>Keep time observations in rows and categories and measures in separate columns. See the <a href="examples/annual_input.csv" download>synthetic financial-year example</a>. There is no app-level CSV size cap by default. Available memory and any hosting limit still constrain uploads: parsing, intermediate copies and analysis can use much more memory than the CSV file. A maintainer can impose a cap before startup, for example <code>options(the_general.max_upload_mib = 128)</code>; <code>Inf</code> removes that cap.</p>
 </section>
 
@@ -104,7 +104,7 @@
 <h2>Apply a filter</h2>
 <p>Home supports one filter column with several selected values. Selected values are combined with “or”. Each Apply starts from the full mapped dataset, so changing the column replaces the previous filter; filters do not accumulate across columns.</p>
 <p>Leave the column or its values blank and click Apply to return to all mapped rows. Home <strong>Reset</strong> reloads the whole session, clearing the upload, mapping and pins; it is not just a filter-clear button.</p>
-<p>The filter list uses validated grouping fields. Fields that are empty or almost unique can be absent from this list even when another analysis selector shows them. For several simultaneous conditions, prepare that subset before uploading or use the exported R script.</p>
+<p>The filter list uses validated grouping fields. Fields that are empty or almost unique can be absent from this list even when another analysis selector shows them. For several simultaneous conditions, prepare that subset before uploading or edit the exported R script or Quarto report.</p>
 <p class="note">Line charts can also show an <strong>All</strong> comparison calculated from the full mapped data before the Home filter. The <a href="statistics.html#lines">statistics guide</a> explains when each comparison appears.</p>
 </section>
 
@@ -116,7 +116,7 @@
 <tr><td>Averages · 1 / 2 Groups</td><td>What are the mean, median and trimmed mean by period, optionally split by a category?</td><td>Sample size, zero handling and distribution shape.</td></tr>
 <tr><td>Lines · 1 / 2 Groups</td><td>How does a trimmed mean vary over the selected periods?</td><td>The full-data comparison and the eligibility rules.</td></tr>
 <tr><td>Bars · Simple / Stacked / Grouped</td><td>How do group means compare in the final ordered period?</td><td>The selected period and the fact that stacked means are not totals.</td></tr>
-<tr><td>Areas · Stacked / Percentage</td><td>How do group means, or shares of row counts, vary by calendar quarter?</td><td>Which of those two different quantities is being stacked.</td></tr>
+<tr><td>Areas · Stacked / Percentage</td><td>How do group means, or shares of row counts, vary by the available calendar quarters, calendar years or financial years?</td><td>Which of those two different quantities is being stacked.</td></tr>
 <tr><td>Scatterplots</td><td>How do two measurements vary together, within groups?</td><td>Sampling and the descriptive fitted lines.</td></tr>
 <tr><td>Density</td><td>How do the shapes of group distributions compare in one financial year?</td><td>The pooled trimming and density scale.</td></tr>
 </tbody></table></div>
@@ -142,7 +142,7 @@
 </section>
 
 <section id="r-scripts">
-<h2>Use the R scripts</h2>
+<h2>Use R and Quarto exports</h2>
 <ol>
 <li>Export from the dashboard preview and extract the resulting dashboard ZIP into its own folder.</li>
 <li>Set R's working directory to that folder. Keep the bundled CSVs beside the scripts.</li>
@@ -176,18 +176,19 @@
 <div class="table-wrap" role="region" tabindex="0" aria-label="Symptoms and useful checks"><table><caption>Symptoms and useful checks</caption><thead><tr><th scope="col">Symptom</th><th scope="col">Check</th></tr></thead><tbody>
 <tr><td>Download your data is disabled</td><td>Confirm the column review, then click Apply in Filters, even if you want all rows.</td></tr>
 <tr><td>A column is in the wrong role</td><td>Move it on the review board and confirm. Inspect the mapped CSV if its values still look wrong.</td></tr>
-<tr><td>Confirmation is refused</td><td>Keep exactly one Date, at least one Numerical and at least one Categorical selection ticked.</td></tr>
+<tr><td>Confirmation is refused</td><td>Keep exactly one Time, at least one Numerical and at least one Categorical selection ticked. Confirm the Time type.</td></tr>
 <tr><td>A filter field is missing</td><td>Empty and almost-unique fields are excluded from validated grouping. Check whether the column is an identifier.</td></tr>
-<tr><td>A bar chart is empty</td><td>Check for eligible rows in March or Q4, depending on the time selector. The current bar rule does not fall back to the latest observed date.</td></tr>
+<tr><td>A bar chart is empty</td><td>For Month or Financial_Quarter, check March or Q4. For annual periods, check the latest year retained by the Home filter and whether it has eligible measurements.</td></tr>
 <tr><td>Two views give different means or counts</td><td>Compare their populations, zero/negative rules, trimming and NA/Other label exclusions in the <a href="statistics.html#eligibility">eligibility table</a>.</td></tr>
-<tr><td>A density curve is missing</td><td>Check the selected financial year and whether the group has enough usable values after trimming.</td></tr>
-<tr><td>A downloaded script cannot find data</td><td>Use the extracted export folder as the working directory, and check <code>data_file</code> and, for lines, <code>reference_file</code>.</td></tr>
+<tr><td>A density curve is missing</td><td>Check the selected financial or calendar year and whether the group has enough usable values after trimming.</td></tr>
+<tr><td>A downloaded script or report cannot find data</td><td>Keep the complete extracted pack together, and check <code>data_file</code> and, for lines, <code>reference_file</code>. Run scripts or <code>quarto render</code> from that folder.</td></tr>
+<tr><td>Quarto is not found when rendering</td><td>Install the Quarto CLI, restart the terminal and check <code>quarto --version</code>. See <code>RUN_QUARTO.txt</code> for the required R packages.</td></tr>
 <tr><td>An old pin fails after an upload</td><td>Remove and recreate the pin using the new mapped columns.</td></tr>
 </tbody></table></div>
 <p>For a reproducible report, record the view, mapped variable names, filter, expected result and observed result. Include a small synthetic input when possible. <a href="developer.html#diagnostics">Developer diagnostics</a> explains logs and environment checks.</p>
 </section>
 
-  <footer class="page-footer"><p>Continue reading: <a href="statistics.html">Statistics guide</a> · <a href="developer.html">Developer manual</a></p><p>The General · Documentation snapshot, September 2026</p></footer>
+  <footer class="page-footer"><p>Continue reading: <a href="statistics.html">Statistics guide</a> · <a href="developer.html">Developer manual</a></p><p>The General · Documentation reviewed 28 November 2026</p></footer>
 </main>
 </div>
 </body>
