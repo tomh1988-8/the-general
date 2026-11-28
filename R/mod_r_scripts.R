@@ -427,6 +427,16 @@ dashboard_r_scripts_script_text <- function(
       "if (!all(is.na(y_limits))) {",
       "  plot <- plot + coord_cartesian(ylim = y_limits)", "}", ""
     ),
+    if (!is.null(spec$group)) c(
+      "# Keep every calculated row; replace only an overcrowded graph.",
+      setting("group_limit_message", plot_group_limit_message), "",
+      setting("group_limit_plot", plot_group_limit_notice), "",
+      paste0("group_message <- group_limit_message(",
+             if (type == "line_grouped") "group_summary" else "analysis_data", ", ",
+             dashboard_r_scripts_literal(c("group", if (!is.null(spec$group2)) "subgroup")),
+             ")"),
+      "if (!is.null(group_message)) plot <- group_limit_plot(group_message)", ""
+    ),
     "# 6. Save and display -----------------------------------------------------",
     "# Save the calculated values as well as the image so the result is inspectable.",
     "readr::write_csv(analysis_data, paste0(output_prefix, \"_data.csv\"), na = \"\")",

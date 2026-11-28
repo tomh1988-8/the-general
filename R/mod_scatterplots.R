@@ -206,7 +206,7 @@ mod_scatterplots_server <- function(id, rv, pins) {
             "[Session {session_code}] Rendering Plotly for scatter"
           ))
 
-          plotly::ggplotly(
+          plotly_general(
             table19_plot(),
             tooltip = c("x", "y", "colour")
           )

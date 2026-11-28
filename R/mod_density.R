@@ -219,7 +219,7 @@ mod_density_server <- function(id, rv, pins) {
             "[Session {session_code}] Tab17: Rendering Plotly density"
           ))
 
-          plotly::ggplotly(table17_plot(), tooltip = c("x", "y", "fill"))
+          plotly_general(table17_plot(), tooltip = c("x", "y", "fill"))
         })
       },
       type = "density",

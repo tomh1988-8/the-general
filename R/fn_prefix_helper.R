@@ -48,6 +48,7 @@ helper_choose_types_modal <- function(ns) {
       .general-mapping-card.is-excluded {background:#f0f2f4;color:#687581;}
       .general-mapping-label {display:flex;align-items:flex-start;gap:8px;font-weight:600;margin:0;overflow-wrap:anywhere;}
       .general-mapping-label input {margin-top:4px;flex-shrink:0;}
+      .general-mapping-review input[type='checkbox'] {accent-color:#17a2b8;}
       .general-mapping-controls {display:flex;justify-content:space-between;margin-top:8px;}
       .general-mapping-controls button {min-width:38px;border:1px solid #cbd5df;background:#fff;color:#274b66;border-radius:4px;padding:3px 9px;}
       .general-mapping-controls button:hover:not(:disabled) {background:#e6f1f7;}

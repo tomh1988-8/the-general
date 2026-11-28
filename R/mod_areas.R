@@ -208,7 +208,7 @@ mod_areas_server <- function(id, rv, pins) {
             "[Session {session_code}] Rendering Plotly for table 15"
           ))
 
-          plotly::ggplotly(
+          plotly_general(
             table15_plot(),
             tooltip = c("x", "y", "fill")
           )

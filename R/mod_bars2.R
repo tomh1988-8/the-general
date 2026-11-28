@@ -229,7 +229,7 @@ mod_bars2_server <- function(id, rv, pins) {
             "[Session {session_code}] Rendering plotly plot for table 13"
           ))
 
-          plotly::ggplotly(
+          plotly_general(
             table13_plot(),
             tooltip = c("x", "y", "fill")
           ) |>

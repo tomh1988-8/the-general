@@ -42,6 +42,52 @@ plot_axis_number_labels <- function(x) {
   }, character(1), USE.NAMES = FALSE)
 }
 
+# Count observations, not factor levels retained from the original upload.
+plot_group_limit_message <- function(data, groups) {
+  source_groups <- attr(data, "general_source_groups")
+  counts <- vapply(groups, function(column) {
+    values <- source_groups[[column]]
+    if (is.null(values)) values <- data[[column]]
+    length(unique(stats::na.omit(as.character(values))))
+  }, integer(1))
+  if (!length(counts) || max(counts) <= 20L) return(NULL)
+  paste0(
+    "This view has ", max(counts), " groups; graphs show up to 20.\n",
+    "Use filters on Home to select fewer groups,\n",
+    "or explore the results in table view."
+  )
+}
+
+# A message plot also keeps image/PDF downloads useful without building a legend.
+plot_group_limit_notice <- function(message) {
+  plot <- ggplot2::ggplot(data.frame(x = 0, y = 0), ggplot2::aes(x, y)) +
+    ggplot2::geom_blank() + ggplot2::labs(title = message) +
+    ggplot2::theme_void(base_size = 14) +
+    ggplot2::theme(
+      plot.title = ggplot2::element_text(hjust = 0.5, lineheight = 1.3, colour = "#333333"),
+      plot.background = ggplot2::element_rect(fill = "white", colour = NA)
+    )
+  attr(plot, "general_plot_message") <- message
+  plot
+}
+
+# Plotly titles do not wrap like static ggplot titles. Display notices as plain
+# annotations, with no axes, hover values or graph toolbar.
+plotly_general <- function(plot, ...) {
+  message <- attr(plot, "general_plot_message")
+  if (is.null(message)) return(plotly::ggplotly(plot, ...))
+  plotly::plot_ly(type = "scatter", mode = "markers", visible = FALSE) |>
+    plotly::layout(
+      xaxis = list(visible = FALSE), yaxis = list(visible = FALSE),
+      annotations = list(list(
+        x = 0.5, y = 0.5, xref = "paper", yref = "paper", showarrow = FALSE,
+        text = gsub("\n", "<br>", message, fixed = TRUE), align = "center",
+        font = list(size = 15, color = "#333333")
+      ))
+    ) |>
+    plotly::config(displayModeBar = FALSE)
+}
+
 #' Shared palette for General plots
 #' @keywords internal
 general_palette <- function() {
@@ -196,6 +242,8 @@ plot_grouped_lines <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, group_var)
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   TimeSym <- rlang::sym(time_var)
   GroupSym <- rlang::sym(group_var)
 
@@ -251,6 +299,8 @@ plot_simple_bar <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, group_var)
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   GroupSym <- rlang::sym(group_var)
 
   plt <- ggplot2::ggplot(
@@ -299,6 +349,8 @@ plot_stacked_bar <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, c(group1_var, group2_var))
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   G1Sym <- rlang::sym(group1_var)
   G2Sym <- rlang::sym(group2_var)
 
@@ -355,6 +407,8 @@ plot_grouped_dodge_bar <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, c(group1_var, group2_var))
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   G1Sym <- rlang::sym(group1_var)
   G2Sym <- rlang::sym(group2_var)
 
@@ -405,6 +459,8 @@ plot_stacked_area <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, group_var)
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   TimeSym <- rlang::sym(time_var)
   GroupSym <- rlang::sym(group_var)
 
@@ -462,6 +518,8 @@ plot_proportional_area <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, "Condition")
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   axis <- data_time_axis(df$Time)
   df$.period_position <- axis$values
   plt <- ggplot2::ggplot(
@@ -523,6 +581,8 @@ plot_scatter_grouped <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  message <- plot_group_limit_message(df, group)
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   G <- rlang::sym(group)
   X <- rlang::sym(x_var)
   Y <- rlang::sym(y_var)
@@ -570,6 +630,8 @@ plot_scatter_grouped <- function(
 #' @import ggplot2
 #' @importFrom rlang sym
 plot_density <- function(df, group_var, num_var) {
+  message <- plot_group_limit_message(df, group_var)
+  if (!is.null(message)) return(plot_group_limit_notice(message))
   Gsym <- rlang::sym(group_var)
   Nsym <- rlang::sym(num_var)
 

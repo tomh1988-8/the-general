@@ -75,8 +75,8 @@ testthat::test_that("sparse periods and filtered comparisons keep their actual l
   testthat::expect_equal(length(unique(plot$data$.period_position)), 14L)
 })
 
-testthat::test_that("colour and fill plots support up to 48 palette entries", {
-  raw <- tidyr::expand_grid(Year = c("2023", "2024"), Group = sprintf("Group %02d", 1:47)) |>
+testthat::test_that("colour and fill plots support 20 groups and the All comparison", {
+  raw <- tidyr::expand_grid(Year = c("2023", "2024"), Group = sprintf("Group %02d", 1:20)) |>
     dplyr::mutate(Value = as.character(dplyr::row_number()))
   data <- data_ingest_uploaded_sheet(
     raw, "many-groups", time_column = "Year", time_kind = "calendar_year",
@@ -90,6 +90,6 @@ testthat::test_that("colour and fill plots support up to 48 palette entries", {
     plot <- dashboard_pin_plot(pins[[i]], data, data)
     testthat::expect_no_warning(built <- ggplot2::ggplot_build(plot))
     aesthetic <- if (i == 1L) "colour" else "fill"
-    testthat::expect_equal(length(unique(built$data[[1]][[aesthetic]])), if (i == 1L) 48L else 47L)
+    testthat::expect_equal(length(unique(built$data[[1]][[aesthetic]])), if (i == 1L) 21L else 20L)
   }
 })

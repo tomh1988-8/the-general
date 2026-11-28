@@ -444,11 +444,15 @@ data_grouped_lines <- function(
     ) |>
     dplyr::mutate(!!group_var := "All")
 
-  dplyr::bind_rows(dat, overall) |>
+  result <- dplyr::bind_rows(dat, overall) |>
     dplyr::mutate(
       dplyr::across(dplyr::where(is.numeric), \(x) round(x, 2)),
       !!group_var := droplevels(as.factor(!!rlang::sym(group_var))) # Droplevels applied
     )
+  # Preserve source-category identity separately from the generated comparison:
+  # a genuine category named All still counts as a user group.
+  attr(result, "general_source_groups") <- stats::setNames(list(unique(as.character(dat[[group_var]]))), group_var)
+  result
 }
 
 #' Summarise one numeric variable by group for the most-recent period

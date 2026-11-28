@@ -174,7 +174,7 @@ mod_areas2_server <- function(id, rv, pins) {
             "[Session {session_code}] Rendering Plotly plot for table 16"
           ))
 
-          plotly::ggplotly(table16_plot(), tooltip = c("x", "y", "fill"))
+          plotly_general(table16_plot(), tooltip = c("x", "y", "fill"))
         })
       },
       type = "area_percent",
