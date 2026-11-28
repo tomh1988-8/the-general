@@ -57,9 +57,10 @@ mod_global_filter_ui <- function(id) {
             accept = ".csv",
             multiple = FALSE
           ),
-          shiny::helpText(paste0(
-            "Maximum CSV size: ", getOption("shiny.maxRequestSize", 25 * 1024^2) / 1024^2, " MiB."
-          ))
+          shiny::helpText({
+            limit <- getOption("shiny.maxRequestSize", Inf) / 1024^2
+            if (is.infinite(limit)) "No file-size cap set." else paste0("Maximum CSV size: ", limit, " MiB.")
+          })
         )
       ),
 
@@ -288,15 +289,15 @@ mod_global_filter_server <- function(id) {
       shiny::req(length(i) == 1L, i %in% seq_len(nrow(board)))
       roles <- c("time", "numeric", "categorical")
       if (event$action %in% c("left", "right")) {
-        position <- match(board$role[i], roles)
+        position <- match(data_user_mapping_board_roles(board)[i], roles)
         destination <- position + if (event$action == "left") -1L else 1L
         shiny::req(destination %in% seq_along(roles))
         board$role[i] <- roles[destination]
-        board$also_categorical[i] <- FALSE
+        board$as_categorical[i] <- FALSE
       } else if (event$action == "include") {
         board$included[i] <- isTRUE(event$value)
-      } else if (event$action == "also_categorical" && board$role[i] == "numeric") {
-        board$also_categorical[i] <- isTRUE(event$value)
+      } else if (event$action == "as_categorical" && board$role[i] == "numeric") {
+        board$as_categorical[i] <- isTRUE(event$value)
       } else if (event$action == "time_kind" && board$role[i] == "time" &&
                  event$value %in% names(data_time_kind_labels())) {
         board$time_kind[i] <- event$value

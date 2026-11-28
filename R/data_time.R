@@ -8,6 +8,50 @@ data_time_kind_labels <- function() {
   c(date = "Full date", calendar_year = "Calendar year", financial_year = "Financial year")
 }
 
+# Labels are display metadata: selecting milestones never subsets observations.
+data_time_tick_labels <- function(labels, time_var = NULL, max_labels = 6L) {
+  labels <- unique(as.character(stats::na.omit(labels)))
+  if (!length(labels)) return(character())
+  if (is.null(time_var)) {
+    time_var <- if (all(grepl("^[0-9]{4}-[0-9]{2}$", labels))) "Financial_Year" else
+      if (all(grepl("^[0-9]{4} Q[1-4]$", labels))) "Year_Quarter" else
+        if (all(grepl("^[0-9]{4}$", labels))) "Year" else ""
+  }
+  if (identical(time_var, "Month")) {
+    financial_months <- month.abb[c(4:12, 1:3)]
+    labels <- intersect(financial_months, labels)
+    if (length(labels) <= max_labels) return(labels)
+    # Missing quarter starts should not remove that quarter's label altogether.
+    quarter <- (match(labels, financial_months) - 1L) %/% 3L
+    return(labels[!duplicated(quarter)])
+  }
+  if (identical(time_var, "Year_Quarter")) {
+    labels <- sort(labels)
+    years <- substr(labels, 1, 4)
+    if (length(labels) <= max_labels && diff(range(as.integer(years))) <= 1L) return(labels)
+    annual <- which(endsWith(labels, " Q1"))
+    if (length(annual) < 2L) annual <- which(!duplicated(years))
+    selected <- data_time_tick_labels(years[annual], "Year", max_labels)
+    return(labels[annual[match(selected, years[annual])]])
+  }
+  if (time_var %in% c("Year", "Financial_Year")) {
+    labels <- sort(labels)
+    years <- as.integer(substr(labels, 1, 4))
+    if (length(years) == 1L) return(labels)
+    # Prefer calendar-aligned intervals over arbitrary every-nth-row sampling.
+    # Sparse series may need an interval anchored to their first observed year.
+    for (step in c(1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000)) {
+      if (step < diff(range(years)) / (max_labels + 1L)) next
+      indices <- which(years %% step == 0L)
+      if (length(indices) < 2L) indices <- which((years - years[1]) %% step == 0L)
+      if (length(indices) >= 2L && length(indices) <= max_labels) return(labels[indices])
+    }
+    indices <- unique(round(seq(1, length(labels), length.out = min(max_labels, length(labels)))))
+    return(labels[indices])
+  }
+  labels
+}
+
 data_time_choices <- function(data, available = NULL, preferred = data_time_period_names(),
                               allowed = data_time_period_names()) {
   choices <- intersect(allowed, names(data))
@@ -24,7 +68,7 @@ data_time_year_column <- function(data, available = NULL) {
 
 # Area geometry needs numeric coordinates, while the labels must retain their
 # actual period meaning. Financial-year positions are years, not invented days.
-data_time_axis <- function(x) {
+data_time_axis <- function(x, time_var = NULL) {
   labels <- if (is.factor(x)) levels(x) else as.character(sort(unique(stats::na.omit(x))))
   if (is.factor(x) && all(grepl("^[0-9]{4}(-[0-9]{2})?$", labels))) {
     labels <- sort(unique(as.character(stats::na.omit(x))))
@@ -40,7 +84,11 @@ data_time_axis <- function(x) {
   } else {
     seq_along(labels)
   }
-  list(values = positions[match(as.character(x), labels)], breaks = positions, labels = labels)
+  ticks <- match(data_time_tick_labels(labels, time_var), labels)
+  list(
+    values = positions[match(as.character(x), labels)],
+    breaks = positions[ticks], labels = labels[ticks]
+  )
 }
 
 data_time_latest_period <- function(x, time_var) {

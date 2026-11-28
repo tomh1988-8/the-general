@@ -58,7 +58,9 @@ general_palette <- function() {
     "#388e3c",
     "#689f38",
     "#afb42b",
-    "#f57c00"
+    "#f57c00",
+    # Preserve existing assignments while allowing modestly larger group sets.
+    grDevices::hcl.colors(18, palette = "Dark 3")
   )
 }
 
@@ -77,29 +79,7 @@ scale_fill_general <- function(...) {
 #' Shared x-axis breaks for time-based plots
 #' @keywords internal
 plot_time_breaks <- function(df, time_var, time_in) {
-  if (identical(time_in, "Month")) {
-    return(c("Apr", "Jul", "Sep", "Dec"))
-  }
-
-  time_vals <- df[[time_var]]
-
-  if (identical(time_in, "Financial_Year")) {
-    years <- sort(unique(as.character(stats::na.omit(time_vals))))
-    if (length(years) <= 6L) return(years)
-    # Retain the first and last year while keeping long annual labels legible.
-    return(years[unique(round(seq(1, length(years), length.out = 6L)))])
-  }
-
-  if (identical(time_in, "Financial_Quarter")) {
-    return(unique(time_vals))
-  }
-
-  if (grepl("Quarter", time_in)) {
-    u <- unique(time_vals)
-    return(u[seq(1, length(u), by = 4)])
-  }
-
-  NULL
+  data_time_tick_labels(df[[time_var]], time_in)
 }
 
 #' Shared x scale for time-based plots
@@ -107,10 +87,16 @@ plot_time_breaks <- function(df, time_var, time_in) {
 scale_x_time_general <- function(df, time_var, time_in) {
   x_breaks <- plot_time_breaks(df, time_var, time_in)
 
-  if (is.null(x_breaks)) {
+  if (!length(x_breaks)) {
     return(NULL)
   }
-
+  if (inherits(df[[time_var]], "yearqtr")) {
+    axis <- data_time_axis(df[[time_var]], time_in)
+    return(ggplot2::scale_x_continuous(breaks = axis$breaks, labels = axis$labels))
+  }
+  if (is.numeric(df[[time_var]])) {
+    return(ggplot2::scale_x_continuous(breaks = as.numeric(x_breaks), labels = x_breaks))
+  }
   ggplot2::scale_x_discrete(breaks = x_breaks)
 }
 
@@ -400,7 +386,7 @@ plot_stacked_area <- function(
   TimeSym <- rlang::sym(time_var)
   GroupSym <- rlang::sym(group_var)
 
-  axis <- data_time_axis(df[[time_var]])
+  axis <- data_time_axis(df[[time_var]], time_var)
   df$.period_position <- axis$values
 
   plt <- ggplot2::ggplot(

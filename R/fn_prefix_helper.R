@@ -76,6 +76,7 @@ helper_choose_types_modal <- function(ns) {
 helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   roles <- c("time", "numeric", "categorical")
   labels <- c(time = "Time", numeric = "Numeric", categorical = "Categorical")
+  active_roles <- data_user_mapping_board_roles(board)
   event_js <- function(i, action, checkbox = FALSE) {
     payload <- jsonlite::toJSON(
       list(index = i, action = action, epoch = epoch), auto_unbox = TRUE
@@ -89,7 +90,7 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   }
 
   card <- function(i) {
-    role <- board$role[i]
+    role <- active_roles[i]
     position <- match(role, roles)
     arrow <- function(action, step) {
       destination <- position + step
@@ -119,9 +120,6 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
       if (suggestions$suggested_role[i] == "review") {
         shiny::div(class = "general-mapping-note", "No usable values")
       },
-      if (role == "numeric" && board$also_categorical[i]) {
-        shiny::div(class = "general-mapping-note", "Also categorical")
-      },
       if (role == "time") {
         shiny::tags$label(
           class = "general-mapping-note", "Time type",
@@ -143,7 +141,7 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   }
 
   lanes <- lapply(roles, function(role) {
-    indices <- which(board$role == role)
+    indices <- which(active_roles == role)
     shiny::tags$section(
       class = "general-mapping-lane", "aria-label" = labels[[role]], "data-role" = role,
       shiny::h4(
@@ -165,14 +163,15 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   extra <- if (length(numeric_indices)) {
     shiny::tags$details(
       class = "general-mapping-extra",
-      open = if (any(board$also_categorical[numeric_indices])) "open" else NULL,
-      shiny::tags$summary("Also use numeric columns for grouping"),
+      open = if (any(board$as_categorical[numeric_indices])) "open" else NULL,
+      shiny::tags$summary("Use numbers as categories"),
+      shiny::p("Ticked columns become categorical instead of numeric."),
       lapply(numeric_indices, function(i) {
         shiny::tags$label(
           shiny::tags$input(
-            id = ns(paste0("map_also_categorical_", i)), type = "checkbox",
-            checked = if (board$also_categorical[i]) "checked" else NULL,
-            onchange = event_js(i, "also_categorical", TRUE)
+            id = ns(paste0("map_as_categorical_", i)), type = "checkbox",
+            checked = if (board$as_categorical[i]) "checked" else NULL,
+            onchange = event_js(i, "as_categorical", TRUE)
           ),
           board$column[i]
         )

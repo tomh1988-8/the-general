@@ -64,7 +64,7 @@
 <tr><td>Categorical</td><td>Labels used to split or count rows: region, programme, status or category codes.</td><td>At least one ticked column.</td></tr>
 </tbody></table></div>
 <p><strong>Suggestions are editable starting points.</strong> They assess values and use year-related names to suggest calendar years; they cannot determine the purpose of an identifier. Leading-zero codes and yes/no values receive special handling. Confirm the time type and review numeric-looking identifiers, unfamiliar formats and missing-value codes. Empty columns start unticked.</p>
-<p>For a measurement such as a rating that you also want to group by, open <strong>Also use numeric columns for grouping</strong> and tick it there. This creates both numerical and categorical versions. It does not turn an identifier into a meaningful measurement.</p>
+<p>For a numeric-looking identifier or a rating you want to group by, open <strong>Use numbers as categories</strong> and tick it there. The column moves to Categorical and creates only a <code>Cat_</code> field. Untick it to restore its numeric role.</p>
 <p><strong>Confirm columns</strong> applies your selection and cleaning. <strong>Cancel</strong> discards the modal's edits. Reopening restores your last confirmed selection; a new upload starts a new review. Confirming a revised mapping resets the filtered dataset, so apply your filter again.</p>
 <p class="note">The messy books fixture now has the intended 26 suggestions, but that is a regression example, not proof that suggestions are reliable for every dataset. Wider dataset evaluation remains planned.</p>
 </section>
@@ -96,7 +96,8 @@
 <tr><td><code>Year_Quarter</code></td><td>Calendar year and calendar quarter.</td><td>2024 Q2 means April-June 2024.</td></tr>
 </tbody></table></div>
 <p><strong>Month combines the same month across years.</strong> Filter to one financial year if that is your intended comparison. Area views offer available calendar quarters, calendar years or financial years, retaining their actual chronological spacing. Annual bars use the latest year retained by the current filter. Month and financial-quarter bars retain their existing final-level rule: March or Q4.</p>
-<p>Keep time observations in rows and categories and measures in separate columns. See the <a href="examples/annual_input.csv" download>synthetic financial-year example</a>. The CSV upload limit defaults to 25 MiB; a maintainer can set <code>options(the_general.max_upload_mib = 50)</code> before starting the app to change it.</p>
+<p>Crowded time axes show milestones while retaining all plotted observations. Month views use the first observed month of each quarter (April, July, October and January when available); longer quarterly views prefer Q1 each year. Long annual series use aligned intervals, such as every four years, with at most six labels. Standalone R exports retain these milestones as editable axis settings.</p>
+<p>Keep time observations in rows and categories and measures in separate columns. See the <a href="examples/annual_input.csv" download>synthetic financial-year example</a>. There is no app-level CSV size cap by default. Available memory and any hosting limit still constrain uploads: parsing, intermediate copies and analysis can use much more memory than the CSV file. A maintainer can impose a cap before startup, for example <code>options(the_general.max_upload_mib = 128)</code>; <code>Inf</code> removes that cap.</p>
 </section>
 
 <section id="filters">
@@ -120,6 +121,7 @@
 <tr><td>Density</td><td>How do the shapes of group distributions compare in one financial year?</td><td>The pooled trimming and density scale.</td></tr>
 </tbody></table></div>
 <p>Graph pages have Plot/Table controls. Hover for plot values or the full names of shortened table headers. Table searching and sorting help inspection; they do not redefine the Home population used by the analysis. Where offered, y-axis limits change the visible range, not the data used in calculations; Auto clears those limits.</p>
+<p>The shared palette contains 48 colours. Grouped lines reserve one colour for the All comparison. Filtering to a manageable number of groups also makes legends and comparisons easier to read.</p>
 <p>Count cells use low/medium/high colour bands at 100 and 300. These are display thresholds, not significance tests. The keyboard left/right arrows move between app tabs when you are not typing in an input; use the modal's on-screen arrows to move columns.</p>
 </section>
 

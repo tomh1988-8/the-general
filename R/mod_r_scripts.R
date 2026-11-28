@@ -63,6 +63,20 @@ dashboard_r_scripts_time_levels <- function(column, data = NULL) {
   as.character(sort(unique(stats::na.omit(x))))
 }
 
+# Export the displayed milestones as editable settings, rather than making
+# standalone scripts depend on app helpers or duplicate their selection policy.
+dashboard_r_scripts_axis <- function(pin, data, data_unfiltered) {
+  if (is.null(data)) return(list(breaks = NULL, labels = NULL))
+  spec <- dashboard_r_scripts_spec(pin)
+  plot_data <- dashboard_pin_data(pin, data, data_unfiltered %||% data)
+  values <- if (pin$type == "area_percent") plot_data$Time else plot_data[[spec$time]]
+  if (pin$type %in% c("area_stacked", "area_percent")) {
+    return(data_time_axis(values, spec$time)[c("breaks", "labels")])
+  }
+  labels <- data_time_tick_labels(values, spec$time)
+  list(breaks = if (identical(spec$time, "Year")) as.numeric(labels) else labels, labels = labels)
+}
+
 dashboard_r_scripts_import <- function(spec, type, data = NULL) {
   columns <- character()
   if (!is.null(spec$time)) {
@@ -283,7 +297,7 @@ plot_data <- analysis_data |>
 # Each band is a group mean; the stacked height is a sum of means, not a total.
 plot <- ggplot(plot_data, aes(period_position, mean, fill = group, group = group)) +
   geom_area(colour = "#333333", linewidth = 1) +
-  scale_x_continuous(breaks = time_positions, labels = time_levels) +
+  scale_x_continuous(breaks = axis_breaks, labels = axis_labels) +
   scale_fill_manual(values = palette) +
   labs(x = time_column, y = numeric_column, fill = group_column))---",
     area_percent = r"---(# A band's thickness is its share of rows in that period.
@@ -292,7 +306,7 @@ plot_data <- analysis_data |>
   mutate(period_position = time_positions[match(as.character(period), time_levels)])
 plot <- ggplot(plot_data, aes(period_position, percentage, fill = group, group = group)) +
   geom_area(alpha = 0.6, colour = "#333333", linewidth = 1) +
-  scale_x_continuous(breaks = time_positions, labels = time_levels) +
+  scale_x_continuous(breaks = axis_breaks, labels = axis_labels) +
   scale_fill_manual(values = palette) +
   labs(x = time_column, y = "Percentage of rows", fill = group_column))---",
     scatter = r"---(# Fit a separate ordinary least-squares line for each colour group.
@@ -319,11 +333,13 @@ dashboard_r_scripts_script_text <- function(
   spec <- dashboard_r_scripts_spec(pin)
   type <- pin$type
   is_line <- type %in% c("line_single", "line_grouped")
+  is_time_plot <- is_line || type %in% c("area_stacked", "area_percent")
   setting <- dashboard_r_scripts_setting
   # Annual filters can remove entire years. The comparison line must retain the
   # full reference's periods, while annual bars still use the filtered periods.
   period_data <- if (is_line && !is.null(data_unfiltered)) data_unfiltered else data
   time_levels <- if (!is.null(spec$time)) dashboard_r_scripts_time_levels(spec$time, period_data)
+  axis <- if (is_time_plot) dashboard_r_scripts_axis(pin, data, data_unfiltered)
   settings <- c(
     setting("data_file", data_file),
     if (is_line) c("# Full mapped data before the Home filter, for the All comparison.",
@@ -331,6 +347,10 @@ dashboard_r_scripts_script_text <- function(
     setting("output_prefix", tools::file_path_sans_ext(dashboard_r_scripts_filename(pin, index))),
     setting("plot_title", as.character(pin$title %||% type)),
     if (!is.null(spec$time)) c(setting("time_column", spec$time), setting("time_levels", time_levels)),
+    if (is_time_plot) c(
+      "# Milestones reproduce this view; adjust when extending the series.",
+      setting("axis_breaks", axis$breaks), setting("axis_labels", axis$labels)
+    ),
     if (!is.null(spec$group)) setting("group_column", spec$group),
     if (!is.null(spec$group2)) setting("second_group_column", spec$group2),
     if (!is.null(spec$value)) setting("numeric_column", spec$value),
@@ -370,7 +390,11 @@ dashboard_r_scripts_script_text <- function(
         Financial_Year = "as.integer(substr(time_levels, 1, 4))",
         Year_Quarter = "as.integer(substr(time_levels, 1, 4)) + (as.integer(substr(time_levels, 7, 7)) - 1) / 4",
         "seq_along(time_levels)"
-      ))
+      )),
+      "if (is.null(axis_breaks)) {",
+      "  axis_breaks <- time_positions",
+      "  axis_labels <- time_levels",
+      "}"
     ),
     "",
     "# 4. Analyse --------------------------------------------------------------",
@@ -379,10 +403,11 @@ dashboard_r_scripts_script_text <- function(
     "# The General's palette, in the same order as the dashboard.",
     paste0("palette <- ", dashboard_r_scripts_literal(general_palette())), "",
     dashboard_r_scripts_plot(type), "",
-    if (is_line && identical(spec$time, "Financial_Year")) c(
-      "# Keep long annual series legible while retaining every observation.",
-      "year_breaks <- time_levels[unique(round(seq(1, length(time_levels), length.out = min(6L, length(time_levels)))))]",
-      "plot <- plot + scale_x_discrete(breaks = year_breaks)", ""
+    if (is_line) c(
+      "if (!is.null(axis_breaks)) {",
+      paste0("  plot <- plot + ", if (identical(spec$time, "Year")) "scale_x_continuous" else "scale_x_discrete",
+             "(breaks = axis_breaks, labels = axis_labels)"),
+      "}", ""
     ),
     "plot <- plot +",
     if (type %in% c("line_single", "scatter")) "  theme_bw(base_size = 15) +" else

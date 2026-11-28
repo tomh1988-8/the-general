@@ -244,19 +244,22 @@ data_user_mapping_board <- function(suggestions) {
     role = ifelse(suggestions$suggested_role == "review", "categorical", suggestions$suggested_role),
     time_kind = suggestions$time_kind,
     included = suggestions$suggested_role != "review",
-    also_categorical = FALSE
+    as_categorical = FALSE
   )
 }
 
-# Preserve the existing ability to use a numeric column for grouping too.
+# Keep the checkbox reversible while giving the selected column one active role.
+data_user_mapping_board_roles <- function(board) {
+  ifelse(board$role == "numeric" & board$as_categorical, "categorical", board$role)
+}
+
 data_user_mapping_board_selection <- function(board) {
+  roles <- data_user_mapping_board_roles(board)
   list(
-    time = board$column[board$included & board$role == "time"],
-    time_kind = board$time_kind[board$included & board$role == "time"],
-    numeric = board$column[board$included & board$role == "numeric"],
-    categorical = board$column[board$included & (
-      board$role == "categorical" | (board$role == "numeric" & board$also_categorical)
-    )]
+    time = board$column[board$included & roles == "time"],
+    time_kind = board$time_kind[board$included & roles == "time"],
+    numeric = board$column[board$included & roles == "numeric"],
+    categorical = board$column[board$included & roles == "categorical"]
   )
 }
 

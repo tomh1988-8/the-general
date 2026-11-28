@@ -155,17 +155,19 @@ testthat::test_that("review supports edits, confirmation, cancel and fresh uploa
     testthat::expect_null(rv$data)
     testthat::expect_match(notification, "exactly one time", fixed = TRUE)
     edit(1, "include", TRUE)
-    edit(3, "also_categorical", TRUE)
+    edit(3, "as_categorical", TRUE)
     session$setInputs(map_apply = 2)
     testthat::expect_true(rv$step2_done)
     testthat::expect_false(mapping_is_open())
-    testthat::expect_true(all(c("Num_rating", "Cat_rating") %in% names(rv$data)))
+    testthat::expect_true("Cat_rating" %in% names(rv$data))
+    testthat::expect_false("Num_rating" %in% names(rv$data))
     testthat::expect_equal(as.character(rv$data$Cat_learner_id), c("0012", "0013"))
     loaded <- rv$data
     saved <- mapping_saved_board()
 
     session$setInputs(map_open = 3)
     testthat::expect_identical(mapping_draft(), saved)
+    edit(3, "left")
     edit(3, "left")
     session$setInputs(map_apply = 3)
     testthat::expect_identical(rv$data, loaded)
@@ -182,7 +184,7 @@ testthat::test_that("review supports edits, confirmation, cancel and fresh uploa
     fresh <- mapping_draft()
     edit(3, "right", epoch = old_epoch)
     testthat::expect_identical(mapping_draft(), fresh)
-    testthat::expect_false(mapping_draft()$also_categorical[3])
+    testthat::expect_false(mapping_draft()$as_categorical[3])
   })
 })
 
@@ -223,5 +225,50 @@ testthat::test_that("annual upload review confirms the time kind and rejects an 
     session$setInputs(map_cancel = 1)
     session$setInputs(map_open = 3)
     testthat::expect_equal(mapping_draft()$time_kind[1], "financial_year")
+  })
+})
+
+testthat::test_that("using numbers for grouping replaces their numeric versions", {
+  testthat::local_mocked_bindings(
+    showModal = function(...) {}, removeModal = function(...) {},
+    showNotification = function(...) {}, .package = "shiny"
+  )
+  upload <- tempfile(fileext = ".csv")
+  withr::defer(unlink(upload))
+  readr::write_csv(tibble::tibble(
+    Year = c("2023", "2023", "2024", "2024"),
+    Sort = as.character(1:4), Location_code = c("101", "102", "103", "104"),
+    Value = c("10", "20", "30", "40"), Region = rep(c("North", "South"), 2)
+  ), upload)
+  shiny::testServer(mod_global_filter_server, {
+    session$setInputs(files = data.frame(name = "identifiers.csv", datapath = upload))
+    session$setInputs(map_open = 1)
+    for (index in c(2L, 3L)) {
+      session$setInputs(map_edit = list(
+        index = index, epoch = mapping_epoch(), action = "as_categorical", value = TRUE
+      ))
+    }
+    session$setInputs(map_apply = 1)
+    testthat::expect_true(all(c("Cat_sort", "Cat_location_code", "Num_value") %in% names(rv$data)))
+    testthat::expect_false(any(c("Num_sort", "Num_location_code") %in% names(rv$data)))
+    testthat::expect_equal(as.character(rv$data$Cat_location_code), c("101", "102", "103", "104"))
+
+    session$setInputs(map_open = 2)
+    session$setInputs(map_edit = list(
+      index = 2L, epoch = mapping_epoch(), action = "as_categorical", value = FALSE
+    ))
+    session$setInputs(map_cancel = 1)
+    session$setInputs(map_open = 3)
+    session$setInputs(map_apply = 2)
+    testthat::expect_false("Num_sort" %in% names(rv$data))
+
+    session$setInputs(map_open = 4)
+    session$setInputs(map_edit = list(
+      index = 2L, epoch = mapping_epoch(), action = "as_categorical", value = FALSE
+    ))
+    session$setInputs(map_apply = 3)
+    testthat::expect_true("Num_sort" %in% names(rv$data))
+    testthat::expect_false("Cat_sort" %in% names(rv$data))
+    testthat::expect_true("Cat_location_code" %in% names(rv$data))
   })
 })
