@@ -21,5 +21,5 @@ data_capabilities_supports_time_series(
 Logical scalar.
 }
 \description{
-Time series requires at least one safe measure and one valid date field.
+Time series requires a safe measure and a valid date or annual period.
 }

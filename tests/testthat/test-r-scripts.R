@@ -62,7 +62,7 @@ test_that("unfiltered single lines, large scatter samples and Year mode retain t
   year_pin <- pins[[7]]
   year_pin$params$TimeVariable7 <- "Year"
   year <- run_pin(year_pin)
-  expect_setequal(year$period, unique(fixture$all$Year) + 2018L)
+  expect_setequal(as.character(year$period), c("2024", "2025"))
 
   # Cover the single-line surplus exception, including missing and negative values.
   surplus <- fixture$all

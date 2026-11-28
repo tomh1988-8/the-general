@@ -1,3 +1,27 @@
+# All pages use the ingestion contract's period inventory. The returned value
+# stays unavailable while a replacement dataset invalidates the old selection.
+helper_time_selector_server <- function(input, session, rv, id,
+                                        preferred = data_time_period_names(),
+                                        allowed = data_time_period_names()) {
+  choices <- shiny::reactive({
+    data_time_choices(
+      rv$data, available = rv$capabilities$available_vars$time_vars,
+      preferred = preferred, allowed = allowed
+    )
+  })
+  shiny::observe({
+    available <- choices()
+    current <- shiny::isolate(input[[id]])
+    selected <- if (length(current) == 1L && current %in% available) current else utils::head(available, 1L)
+    shinyWidgets::updatePickerInput(session, id, choices = available, selected = selected)
+  })
+  shiny::reactive({
+    value <- input[[id]]
+    shiny::req(length(value) == 1L, value %in% choices())
+    value
+  })
+}
+
 # Keep review in one modal; the draft is only loaded after confirmation.
 helper_choose_types_modal <- function(ns) {
   shiny::modalDialog(
@@ -8,7 +32,7 @@ helper_choose_types_modal <- function(ns) {
       class = "general-mapping-review",
       shiny::p(
         class = "text-muted",
-        "Suggestions can be wrong. Move columns with the arrows; untick to leave out."
+        "Suggestions can be wrong. Move columns with the arrows; untick to leave out. Keep one time column and confirm whether it contains full dates, calendar years or financial years."
       ),
       shiny::uiOutput(ns("mappingBoard"))
     ),
@@ -50,15 +74,15 @@ helper_choose_types_modal <- function(ns) {
 
 # Use stable row numbers in events, never user column names in JavaScript.
 helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
-  roles <- c("date", "numeric", "categorical")
-  labels <- c(date = "Date", numeric = "Numeric", categorical = "Categorical")
+  roles <- c("time", "numeric", "categorical")
+  labels <- c(time = "Time", numeric = "Numeric", categorical = "Categorical")
   event_js <- function(i, action, checkbox = FALSE) {
     payload <- jsonlite::toJSON(
       list(index = i, action = action, epoch = epoch), auto_unbox = TRUE
     )
     paste0(
       "var event = ", payload, ";",
-      if (checkbox) "event.value = this.checked;" else "",
+      if (checkbox) "event.value = this.checked;" else if (action == "time_kind") "event.value = this.value;" else "",
       "Shiny.setInputValue(", jsonlite::toJSON(ns("map_edit"), auto_unbox = TRUE),
       ", event, {priority:'event'});"
     )
@@ -98,6 +122,22 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
       if (role == "numeric" && board$also_categorical[i]) {
         shiny::div(class = "general-mapping-note", "Also categorical")
       },
+      if (role == "time") {
+        shiny::tags$label(
+          class = "general-mapping-note", "Time type",
+          shiny::tags$select(
+            id = ns(paste0("map_time_kind_", i)), class = "form-control form-control-sm",
+            onchange = event_js(i, "time_kind"),
+            lapply(names(data_time_kind_labels()), function(kind) {
+              shiny::tags$option(
+                value = kind,
+                selected = if (board$time_kind[i] == kind) "selected" else NULL,
+                data_time_kind_labels()[[kind]]
+              )
+            })
+          )
+        )
+      },
       shiny::div(class = "general-mapping-controls", arrow("left", -1L), arrow("right", 1L))
     )
   }
@@ -112,8 +152,8 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
       ),
       shiny::div(
         class = "general-mapping-list",
-        if (role == "date" && sum(board$included[indices]) != 1L) {
-          shiny::div(class = "general-mapping-note", "Keep one date column ticked.")
+        if (role == "time" && sum(board$included[indices]) != 1L) {
+          shiny::div(class = "general-mapping-note", "Keep one time column ticked.")
         },
         if (!length(indices)) shiny::div(class = "general-mapping-empty", "Move a column here."),
         lapply(indices, card)

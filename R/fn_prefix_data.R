@@ -476,7 +476,7 @@ data_simple_bar <- function(data, time_var, group_var, num_var) {
       .groups = "drop"
     ) |>
     dplyr::filter(
-      !!TimeSym == levels(!!TimeSym)[length(levels(!!TimeSym))]
+      !!TimeSym == data_time_latest_period(data[[time_var]], time_var)
     ) |>
     dplyr::filter(
       !is.na(!!GroupSym),
@@ -504,7 +504,7 @@ data_stacked_bar <- function(data, time_var, group1_var, group2_var, num_var) {
     df
   }
 
-  latest_level <- levels(data[[time_var]])[length(levels(data[[time_var]]))]
+  latest_level <- data_time_latest_period(data[[time_var]], time_var)
 
   data |>
     conditional_filter(NumSym) |>
@@ -551,7 +551,7 @@ data_grouped_dodge_bar <- function(
     df
   }
 
-  latest_level <- levels(data[[time_var]])[length(levels(data[[time_var]]))]
+  latest_level <- data_time_latest_period(data[[time_var]], time_var)
 
   data |>
     conditional_filter(NumSym) |>
@@ -616,10 +616,6 @@ data_stacked_area <- function(data, time_var, group_var, num_var) {
 #' @importFrom rlang sym .data
 data_proportional_area <- function(data, time_var, group_var) {
   df <- data
-
-  if (time_var == "Year") {
-    df <- df |> dplyr::mutate(Year = as.integer(Year) + 2018)
-  }
 
   TimeSym <- rlang::sym(time_var)
   GroupSym <- rlang::sym(group_var)
@@ -688,15 +684,22 @@ data_scatter_grouped <- function(data, group, x_var, y_var) {
 }
 
 #' Prepare trimmed density-plot data for a numeric variable by group
+#' @param data Mapped dashboard data.
+#' @param group_var Categorical grouping column.
+#' @param num_var Numeric measure column.
+#' @param fy_choice Selected annual label; retains its name for existing callers.
+#' @param year_column Annual field used for filtering. Financial year is preferred
+#'   when both calendar and financial years are available.
 #' @importFrom dplyr filter select mutate summarise
 #' @importFrom rlang sym as_string
 #' @importFrom stats quantile
-data_density <- function(data, group_var, num_var, fy_choice) {
+data_density <- function(data, group_var, num_var, fy_choice,
+                         year_column = data_time_year_column(data)) {
   Gsym <- rlang::sym(group_var)
   Nsym <- rlang::sym(num_var)
 
   df <- data |>
-    dplyr::filter(Financial_Year == fy_choice) |>
+    dplyr::filter(.data[[year_column]] == fy_choice) |>
     dplyr::select(!!Gsym, !!Nsym)
 
   if (num_var != "Surplus") {

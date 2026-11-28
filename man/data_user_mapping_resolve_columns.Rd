@@ -8,7 +8,8 @@ data_user_mapping_resolve_columns(
   data,
   date_column,
   numeric_columns,
-  categorical_columns
+  categorical_columns,
+  time_kind = "date"
 )
 }
 \description{

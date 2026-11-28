@@ -22,12 +22,7 @@ mod_averages2_ui <- function(id) {
           shinyWidgets::pickerInput(
             inputId = ns("Tab5Variable1"),
             label = "Choose a time variable:",
-            choices = c(
-              "Month",
-              "Financial_Quarter",
-              "DOTW",
-              "Financial_Year"
-            ),
+            choices = character(),
             multiple = FALSE,
             options = list(
               `style` = "btn-light btn-sm",
@@ -67,6 +62,11 @@ mod_averages2_ui <- function(id) {
 mod_averages2_server <- function(id, rv) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "Tab5Variable1",
+      preferred = c("Month", "Financial_Quarter", "DOTW", "Financial_Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("averages2_scope"))
 
@@ -110,7 +110,7 @@ mod_averages2_server <- function(id, rv) {
 
     tab5_data <- shiny::reactive({
       shiny::req(
-        input$Tab5Variable1,
+        time_variable(),
         input$Tab5Variable2,
         input$Tab5Variable3,
         rv$data
@@ -122,7 +122,7 @@ mod_averages2_server <- function(id, rv) {
 
       data <- data_summary_grouped(
         rv$data,
-        input$Tab5Variable1,
+        time_variable(),
         input$Tab5Variable2,
         input$Tab5Variable3
       )

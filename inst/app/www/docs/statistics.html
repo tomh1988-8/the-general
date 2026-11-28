@@ -61,7 +61,7 @@
 <div class="table-wrap" role="region" tabindex="0" aria-label="A denominator example"><table><caption>A denominator example</caption><thead><tr><th scope="col">Within one period and group</th><th scope="col">Count</th><th scope="col">Row percentage</th></tr></thead><tbody><tr><td>Category A</td><td>30</td><td>30 / 40 × 100 = 75%</td></tr><tr><td>Category B</td><td>10</td><td>10 / 40 × 100 = 25%</td></tr></tbody></table></div>
 <p>Do not average percentages from different-sized groups as if their denominators were equal. Combine the counts and divide by the combined denominator when the populations are comparable and non-overlapping.</p>
 <p>The percentage helpers can retain missing categories as NA-labelled rows or columns, unlike Frequencies. They complete missing combinations with zero counts. The one-group percentage table reports zero percentages for empty completed rows; the two-group version can retain <code>NaN</code> from a zero denominator. An empty row is no evidence of a true zero population share.</p>
-<p><strong>Percentage areas</strong> count rows within each Year_Quarter after removing missing groups and the NA/Other labels described below. Their <code>n</code> is the period total repeated for each category, so do not sum it across categories. Displayed percentages are rounded to two decimals and may total 99.99 or 100.01.</p>
+<p><strong>Percentage areas</strong> count rows within each selected time period after removing missing groups and the NA/Other labels described below. Their <code>n</code> is the period total repeated for each category, so do not sum it across categories. Displayed percentages are rounded to two decimals and may total 99.99 or 100.01.</p>
 </section>
 
 <section id="averages">
@@ -84,10 +84,10 @@
 <tr><td>Single line</td><td>Positive measurements; 20% trimmed mean.</td><td>By selected time; may add the full mapped population for comparison.</td></tr>
 <tr><td>Grouped lines</td><td>Positive measurements; 20% trimmed mean.</td><td>Remove missing groups and NA/Other labels from group series. All uses the full mapped population, including those labels.</td></tr>
 <tr><td>All bar types</td><td>Positive measurements; ordinary mean.</td><td>Final ordered period; remove missing groups and NA/Other labels from each selected grouping field.</td></tr>
-<tr><td>Stacked areas</td><td>Positive measurements; ordinary mean.</td><td>By Year_Quarter; remove missing groups and NA/Other labels.</td></tr>
-<tr><td>Percentage areas</td><td>No numeric eligibility filter.</td><td>By Year_Quarter; remove missing groups and NA/Other labels before calculating shares.</td></tr>
+<tr><td>Stacked areas</td><td>Positive measurements; ordinary mean.</td><td>By the selected calendar quarter, calendar year or financial year; remove missing groups and NA/Other labels.</td></tr>
+<tr><td>Percentage areas</td><td>No numeric eligibility filter.</td><td>By the selected calendar quarter, calendar year or financial year; remove missing groups and NA/Other labels before calculating shares.</td></tr>
 <tr><td>Scatterplots</td><td>Keep complete x/y pairs, including zero and negative values.</td><td>Remove missing groups; keep NA/Other text labels; sample at most 1,000 rows.</td></tr>
-<tr><td>Density</td><td>Positive measurements, then pooled 5th–95th percentile trimming.</td><td>Selected financial year, complete group/value pairs; keep NA/Other text labels.</td></tr>
+<tr><td>Density</td><td>Positive measurements, then pooled 5th–95th percentile trimming.</td><td>Selected financial or calendar year, complete group/value pairs; keep NA/Other text labels.</td></tr>
 </tbody></table></div>
 <p><strong>NA/Other is a broad substring rule.</strong> A case-insensitive match anywhere in a label removes it from the affected views. It can therefore remove a genuine label such as “Canada”, as well as “Other group” or “NA team”. This rule is documented here so it can be evaluated; it is not a recommendation for cleaning categories.</p>
 <p><strong>Legacy measurement-name exceptions are case-sensitive.</strong> Single lines retain non-positive values for the exact name <code>Num_Surplus</code>; several other helpers use the exact name <code>Surplus</code>. Current mapping normally creates names such as <code>Num_surplus</code>, so naming an uploaded column “Surplus” does not reliably activate an exception. Compare the code and exported settings before using these paths.</p>
@@ -129,7 +129,7 @@
 <section id="limits">
 <h2>Known limitations to consider</h2>
 <div class="table-wrap" role="region" tabindex="0" aria-label="Current limitations and their scope"><table><caption>Current limitations and their scope</caption><thead><tr><th scope="col">Issue</th><th scope="col">What it affects</th><th scope="col">Practical response</th></tr></thead><tbody>
-<tr><td>Legacy Year conversion</td><td>The percentage-area helper's Year path calculates integer Year + 2018. A modern 2024 value becomes 4042. Export tests preserve this legacy behaviour.</td><td>The current area UI offers only Year_Quarter. Do not expose or reuse the Year path without correcting and testing its semantics.</td></tr>
+<tr><td>Annual periods</td><td>Calendar years and financial years retain their actual labels in charts and R exports. Annual inputs do not create unsupported finer periods.</td><td>A financial year spans two calendar years. Use its own label rather than assigning all observations to either calendar year.</td></tr>
 <tr><td>Different exclusion rules</td><td>Zeros, negatives, missing groups and NA/Other labels are handled differently between views.</td><td>State the population and rule with a result; review the eligibility table before comparing views.</td></tr>
 <tr><td>Final-level bars</td><td>A month or quarter label can exist as a factor level without observations.</td><td>Check the resulting table and input period coverage; do not describe it as “latest observed”.</td></tr>
 <tr><td>Small samples</td><td>Unstable means, regressions and density estimates. n is not a measure of representativeness.</td><td>Show counts and underlying data. The count colours (≤100, 101–300, &gt;300) are display bands only.</td></tr>

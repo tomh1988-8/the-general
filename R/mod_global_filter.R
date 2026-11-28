@@ -56,7 +56,10 @@ mod_global_filter_ui <- function(id) {
             placeholder = "Upload one CSV",
             accept = ".csv",
             multiple = FALSE
-          )
+          ),
+          shiny::helpText(paste0(
+            "Maximum CSV size: ", getOption("shiny.maxRequestSize", 25 * 1024^2) / 1024^2, " MiB."
+          ))
         )
       ),
 
@@ -283,7 +286,7 @@ mod_global_filter_server <- function(id) {
       board <- mapping_draft()
       i <- event$index
       shiny::req(length(i) == 1L, i %in% seq_len(nrow(board)))
-      roles <- c("date", "numeric", "categorical")
+      roles <- c("time", "numeric", "categorical")
       if (event$action %in% c("left", "right")) {
         position <- match(board$role[i], roles)
         destination <- position + if (event$action == "left") -1L else 1L
@@ -294,6 +297,9 @@ mod_global_filter_server <- function(id) {
         board$included[i] <- isTRUE(event$value)
       } else if (event$action == "also_categorical" && board$role[i] == "numeric") {
         board$also_categorical[i] <- isTRUE(event$value)
+      } else if (event$action == "time_kind" && board$role[i] == "time" &&
+                 event$value %in% names(data_time_kind_labels())) {
+        board$time_kind[i] <- event$value
       } else {
         return(invisible(NULL))
       }
@@ -345,10 +351,10 @@ mod_global_filter_server <- function(id) {
     shiny::observeEvent(input$map_apply, {
       shiny::req(rv$raw_upload, mapping_is_open())
       selection <- data_user_mapping_board_selection(mapping_draft())
-      if (length(selection$date) != 1L || length(selection$numeric) == 0L ||
+      if (length(selection$time) != 1L || length(selection$numeric) == 0L ||
           length(selection$categorical) == 0L) {
         shiny::showNotification(
-          "Keep exactly one date column, at least one numeric and one categorical column ticked.",
+          "Keep exactly one time column, at least one numeric and one categorical column ticked.",
           type = "warning"
         )
         return(invisible(NULL))
@@ -359,14 +365,15 @@ mod_global_filter_server <- function(id) {
       ))
 
       log_home_debug(glue::glue(
-        "[Session {session_code}] Mapping selections | date={selection$date} | numeric={paste(selection$numeric, collapse = ', ')} | categorical={paste(selection$categorical, collapse = ', ')}"
+        "[Session {session_code}] Mapping selections | time={selection$time} | kind={selection$time_kind} | numeric={paste(selection$numeric, collapse = ', ')} | categorical={paste(selection$categorical, collapse = ', ')}"
       ))
 
       contract <- data_ingest_uploaded_sheet(
         data = rv$raw_upload,
         source_name = rv$dataset_name,
         source_type = "upload",
-        date_column = selection$date,
+        time_column = selection$time,
+        time_kind = selection$time_kind,
         numeric_columns = selection$numeric,
         categorical_columns = selection$categorical
       )
@@ -389,7 +396,7 @@ mod_global_filter_server <- function(id) {
         ))
 
         shiny::showNotification(
-          "Those selected columns could not produce a usable dashboard dataset.",
+          contract$error %||% "Those selected columns could not produce a usable dashboard dataset.",
           type = "error"
         )
 
@@ -405,6 +412,16 @@ mod_global_filter_server <- function(id) {
         "Selected columns loaded. Apply filters or continue with all rows to unlock the download.",
         type = "message"
       )
+
+      failures <- contract$transformation_report$parse_failures
+      if (nrow(failures)) {
+        shiny::showNotification(
+          paste0("Unrecognised values became NA: ", paste(
+            paste0(failures$original_name, " (", failures$failed_count, ")"), collapse = ", "
+          ), ". Check the downloaded data before analysis."),
+          type = "warning", duration = NULL
+        )
+      }
 
       log_home_info(glue::glue(
         "[Session {session_code}] Explicit column mapping complete | dataset={rv$dataset_name}"

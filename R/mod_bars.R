@@ -61,7 +61,7 @@ mod_bars_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable3"),
                 label = "Choose a time variable:",
-                choices = c("Financial_Quarter", "Month"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -99,6 +99,11 @@ mod_bars_ui <- function(id) {
 mod_bars_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable3",
+      preferred = c("Financial_Quarter", "Month")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("bars1_scope"))
 
@@ -146,7 +151,7 @@ mod_bars_server <- function(id, rv, pins) {
       shiny::req(
         input$Tab12Variable1,
         input$Tab12Variable2,
-        input$TimeVariable3,
+        time_variable(),
         rv$data
       )
 
@@ -156,7 +161,7 @@ mod_bars_server <- function(id, rv, pins) {
 
       data_simple_bar(
         rv$data,
-        input$TimeVariable3,
+        time_variable(),
         input$Tab12Variable1,
         input$Tab12Variable2
       )
@@ -208,7 +213,7 @@ mod_bars_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable3 = input$TimeVariable3,
+          TimeVariable3 = time_variable(),
           GroupVar = input$Tab12Variable1,
           NumVar = input$Tab12Variable2,
           YAxisMin = limits$min,
@@ -216,7 +221,7 @@ mod_bars_server <- function(id, rv, pins) {
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Simple bar: {input$Tab12Variable2} by {input$Tab12Variable1} over {input$TimeVariable3}"
+        "Simple bar: {input$Tab12Variable2} by {input$Tab12Variable1} over {time_variable()}"
       )),
       pins = pins
     )

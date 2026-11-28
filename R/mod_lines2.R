@@ -61,7 +61,7 @@ mod_lines2_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable2"),
                 label = "Choose a time variable:",
-                choices = c("Financial_Quarter", "Month"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -99,6 +99,12 @@ mod_lines2_ui <- function(id) {
 mod_lines2_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable2",
+      preferred = c("Financial_Quarter", "Month"),
+      allowed = c("Financial_Quarter", "Month", "Financial_Year", "Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("lines2_scope"))
 
@@ -144,7 +150,7 @@ mod_lines2_server <- function(id, rv, pins) {
 
     table11_data <- shiny::reactive({
       shiny::req(
-        input$TimeVariable2,
+        time_variable(),
         input$Tab11Variable1,
         input$Tab11Variable2,
         rv$data,
@@ -158,7 +164,7 @@ mod_lines2_server <- function(id, rv, pins) {
       data_grouped_lines(
         rv$data,
         rv$unfiltered,
-        input$TimeVariable2,
+        time_variable(),
         input$Tab11Variable1,
         input$Tab11Variable2
       )
@@ -168,7 +174,7 @@ mod_lines2_server <- function(id, rv, pins) {
       shiny::req(
         input$Tab11Variable1,
         input$Tab11Variable2,
-        input$TimeVariable2
+        time_variable()
       )
 
       limits <- y_axis_limits()
@@ -179,10 +185,10 @@ mod_lines2_server <- function(id, rv, pins) {
 
       plot_grouped_lines(
         table11_data(),
-        input$TimeVariable2,
+        time_variable(),
         input$Tab11Variable1,
         input$Tab11Variable2,
-        input$TimeVariable2,
+        time_variable(),
         y_min = limits$min,
         y_max = limits$max
       )
@@ -195,7 +201,7 @@ mod_lines2_server <- function(id, rv, pins) {
           shiny::req(
             input$Tab11Variable1,
             input$Tab11Variable2,
-            input$TimeVariable2
+            time_variable()
           )
 
           logger::log_info(glue::glue(
@@ -213,7 +219,7 @@ mod_lines2_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable2 = input$TimeVariable2,
+          TimeVariable2 = time_variable(),
           GroupVar = input$Tab11Variable1,
           NumVar = input$Tab11Variable2,
           YAxisMin = limits$min,
@@ -221,7 +227,7 @@ mod_lines2_server <- function(id, rv, pins) {
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Grouped line: {input$Tab11Variable2} by {input$Tab11Variable1} over {input$TimeVariable2}"
+        "Grouped line: {input$Tab11Variable2} by {input$Tab11Variable1} over {time_variable()}"
       )),
       pins = pins
     )

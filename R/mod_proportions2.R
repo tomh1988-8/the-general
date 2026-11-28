@@ -22,12 +22,7 @@ mod_proportions2_ui <- function(id) {
           shinyWidgets::pickerInput(
             inputId = ns("Tab3Variable1"),
             label = "Choose a time variable:",
-            choices = c(
-              "Month",
-              "Financial_Quarter",
-              "DOTW",
-              "Financial_Year"
-            ),
+            choices = character(),
             multiple = FALSE,
             options = list(
               `style` = "btn-light btn-sm",
@@ -67,6 +62,11 @@ mod_proportions2_ui <- function(id) {
 mod_proportions2_server <- function(id, rv) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "Tab3Variable1",
+      preferred = c("Month", "Financial_Quarter", "DOTW", "Financial_Year")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("proportions2_scope"))
 
@@ -110,19 +110,19 @@ mod_proportions2_server <- function(id, rv) {
 
     tab3_data <- shiny::reactive({
       shiny::req(
-        input$Tab3Variable1,
+        time_variable(),
         input$Tab3Variable2,
         input$Tab3Variable3,
         rv$data
       )
 
       logger::log_info(glue::glue(
-        "[Session {session_code}] Tab 3: Generating table data for variables {input$Tab3Variable1}, {input$Tab3Variable2}, and {input$Tab3Variable3}"
+        "[Session {session_code}] Tab 3: Generating table data for variables {time_variable()}, {input$Tab3Variable2}, and {input$Tab3Variable3}"
       ))
 
       data <- data_prop_table_two_groups(
         rv$data,
-        input$Tab3Variable1,
+        time_variable(),
         input$Tab3Variable2,
         input$Tab3Variable3
       )

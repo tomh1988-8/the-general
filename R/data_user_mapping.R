@@ -4,13 +4,16 @@
 #'
 #' This is the canonical upload boundary for the app.
 #'
-#' The user still chooses the date, numeric, and categorical columns. The app
-#' then applies the proven upload cleaning rules before validation.
+#' The user chooses the time column and its meaning, plus numeric and categorical
+#' columns. Annual periods create only their own canonical year field. Full dates
+#' retain the existing date helpers and cleaning rules.
 #'
 #' @param data Raw uploaded data frame.
 #' @param source_name Human-readable dataset name.
 #' @param source_type Source type, normally `"upload"`.
-#' @param date_column One selected date column.
+#' @param date_column One selected date column (existing callers).
+#' @param time_column Selected date or annual-period column; defaults to date_column.
+#' @param time_kind Meaning of the time column: date, calendar_year or financial_year.
 #' @param numeric_columns One or more selected numeric columns.
 #' @param categorical_columns One or more selected categorical columns.
 #' @param financial_year_start_month Month used for financial helper fields.
@@ -21,10 +24,12 @@ data_ingest_uploaded_sheet <- function(
   data,
   source_name,
   source_type = "upload",
-  date_column,
+  date_column = NULL,
   numeric_columns,
   categorical_columns,
   financial_year_start_month = 4L,
+  time_column = date_column,
+  time_kind = c("date", "calendar_year", "financial_year"),
   ...
 ) {
   logger::log_info(glue::glue(
@@ -32,12 +37,14 @@ data_ingest_uploaded_sheet <- function(
   ))
 
   data <- tibble::as_tibble(data)
+  time_kind <- match.arg(time_kind)
 
   mapping <- data_user_mapping_resolve_columns(
     data = data,
-    date_column = date_column,
+    date_column = time_column,
     numeric_columns = numeric_columns,
-    categorical_columns = categorical_columns
+    categorical_columns = categorical_columns,
+    time_kind = time_kind
   )
 
   standardized_result <- data_user_mapping_standardize(
@@ -52,7 +59,8 @@ data_ingest_uploaded_sheet <- function(
     mapping = mapping,
     standardized_data = standardized_data,
     rows_dropped = standardized_result$rows_dropped,
-    parse_failures = standardized_result$parse_failures
+    parse_failures = standardized_result$parse_failures,
+    helper_fields_created = standardized_result$helper_fields_created
   )
 
   validation_result <- data_validate_dataset(
@@ -63,7 +71,8 @@ data_ingest_uploaded_sheet <- function(
   capabilities_result <- data_capabilities_dataset(validation_result)
 
   status <- dplyr::if_else(
-    validation_result$validation_status == "fatal",
+    validation_result$validation_status == "fatal" ||
+      !data_capabilities_check_passed(validation_result$validation_checks, "has_valid_time"),
     "fatal",
     "ready"
   )
@@ -82,6 +91,9 @@ data_ingest_uploaded_sheet <- function(
     validation = validation_result,
     capabilities = capabilities_result,
     schema_review = global_filter_empty_schema_review(),
+    error = if (!data_capabilities_check_passed(validation_result$validation_checks, "has_valid_time")) {
+      paste0("The selected time column has no valid ", tolower(data_time_kind_labels()[[time_kind]]), " values.")
+    } else NULL,
     status = status
   )
 
@@ -101,7 +113,8 @@ data_user_mapping_resolve_columns <- function(
   data,
   date_column,
   numeric_columns,
-  categorical_columns
+  categorical_columns,
+  time_kind = "date"
 ) {
   original_names <- names(data)
   cleaned_names <- data_user_mapping_clean_names(original_names)
@@ -133,8 +146,12 @@ data_user_mapping_resolve_columns <- function(
   selected <- dplyr::bind_rows(
     date_selected |>
       dplyr::mutate(
-        role = "date",
-        output_name = paste0("Date_", cleaned_name)
+        role = if (time_kind == "date") "date" else "period",
+        output_name = switch(time_kind,
+          date = paste0("Date_", cleaned_name),
+          calendar_year = "Year",
+          financial_year = "Financial_Year"
+        )
       ),
     numeric_selected |>
       dplyr::mutate(
@@ -149,18 +166,18 @@ data_user_mapping_resolve_columns <- function(
   ) |>
     dplyr::distinct(original_name, role, .keep_all = TRUE)
 
-  list(selected = selected)
+  list(selected = selected, time_kind = time_kind)
 }
 
 # Suggest roles from values the existing cleaners can read; never alter the input.
 data_user_mapping_suggestions <- function(data) {
-  profiles <- purrr::map(data, function(x) {
+  profiles <- purrr::imap(data, function(x, name) {
     values <- data_user_mapping_normalize_missing(x)
     values <- values[!is.na(values)]
     total <- length(values)
     if (total == 0L) {
       return(tibble::tibble(
-        parser = "empty", suggested_role = "review", usable_values = 0L,
+        parser = "empty", suggested_role = "review", time_kind = "date", usable_values = 0L,
         numeric_values = 0L, date_values = 0L, reason = "No usable values",
         examples = ""
       ))
@@ -171,7 +188,14 @@ data_user_mapping_suggestions <- function(data) {
     number_shape <- stringr::str_detect(
       number_text, "^[+-]?([0-9]+([.,][0-9]+)?|[0-9]{1,3}([.,][0-9]{3})+([.,][0-9]+)?|[.,][0-9]+)([eE][+-]?[0-9]+)?$"
     )
-    number_ok <- number_shape & is.finite(data_user_mapping_parse_number(values))
+    # Avoid invoking both locale parsers on repeated category labels or codes
+    # that cannot be measurements. Counts still refer to the original rows.
+    numeric_candidates <- unique(values[number_shape])
+    number_ok <- rep(FALSE, total)
+    if (length(numeric_candidates)) {
+      parsed_numbers <- data_user_mapping_parse_number(numeric_candidates)
+      number_ok[number_shape] <- is.finite(parsed_numbers[match(values[number_shape], numeric_candidates)])
+    }
 
     # A year plus separators/month text avoids interpreting plain numbers as dates.
     date_shape <- stringr::str_detect(values, "[0-9]{4}") &
@@ -183,20 +207,28 @@ data_user_mapping_suggestions <- function(data) {
 
     padded_codes <- any(stringr::str_detect(values, "^0[0-9]+$"))
     boolean <- data_user_mapping_is_boolean(values)
-    role <- if (mean(date_ok) >= 0.9) {
-      "date"
+    financial_ok <- !is.na(data_time_parse_financial_year(values))
+    year_name <- stringr::str_detect(janitor::make_clean_names(name), "(^|_)(year|yr)($|_)") &&
+      !stringr::str_detect(tolower(name), "financial|fiscal|fy")
+    kind <- if (mean(financial_ok) >= 0.9) {
+      "financial_year"
+    } else if (year_name && mean(!is.na(data_time_parse_year(values))) >= 0.9) {
+      "calendar_year"
+    } else "date"
+    role <- if (kind != "date" || mean(date_ok) >= 0.9) {
+      "time"
     } else if (!padded_codes && !boolean && mean(number_ok) >= 0.9) {
       "numeric"
     } else {
       "categorical"
     }
     reason <- switch(role,
-      date = paste(sum(date_ok), "of", total, "values read as dates after cleaning"),
+      time = paste0("Suggested ", tolower(data_time_kind_labels()[[kind]]), ". Confirm its meaning."),
       numeric = paste(sum(number_ok), "of", total, "values read as numbers after cleaning"),
       categorical = if (padded_codes) "Leading-zero codes" else if (boolean) "Yes/no values" else "Text or mixed values"
     )
     tibble::tibble(
-      parser = readr::guess_parser(values), suggested_role = role,
+      parser = readr::guess_parser(values), suggested_role = role, time_kind = kind,
       usable_values = total, numeric_values = sum(number_ok), date_values = sum(date_ok),
       reason = reason, examples = paste(head(unique(values), 3L), collapse = " | ")
     )
@@ -210,6 +242,7 @@ data_user_mapping_board <- function(suggestions) {
   tibble::tibble(
     column = suggestions$column,
     role = ifelse(suggestions$suggested_role == "review", "categorical", suggestions$suggested_role),
+    time_kind = suggestions$time_kind,
     included = suggestions$suggested_role != "review",
     also_categorical = FALSE
   )
@@ -218,7 +251,8 @@ data_user_mapping_board <- function(suggestions) {
 # Preserve the existing ability to use a numeric column for grouping too.
 data_user_mapping_board_selection <- function(board) {
   list(
-    date = board$column[board$included & board$role == "date"],
+    time = board$column[board$included & board$role == "time"],
+    time_kind = board$time_kind[board$included & board$role == "time"],
     numeric = board$column[board$included & board$role == "numeric"],
     categorical = board$column[board$included & (
       board$role == "categorical" | (board$role == "numeric" & board$also_categorical)
@@ -265,8 +299,8 @@ data_user_mapping_standardize <- function(
       role <- selected$role[[i]]
       x <- data[[original_name]]
 
-      if (role == "date") {
-        value <- data_user_mapping_parse_date(x)
+      if (role %in% c("date", "period")) {
+        value <- data_time_parse(x, mapping$time_kind)
       } else if (role == "measure") {
         value <- data_user_mapping_parse_number(x)
       } else {
@@ -298,11 +332,15 @@ data_user_mapping_standardize <- function(
     dplyr::filter(role == "date") |>
     dplyr::pull(output_name)
 
-  helper_result <- data_user_mapping_add_date_helpers(
-    data = out,
-    date_column = date_output_name[[1]],
-    financial_year_start_month = financial_year_start_month
-  )
+  helper_result <- if (mapping$time_kind == "date") {
+    data_user_mapping_add_date_helpers(
+      data = out,
+      date_column = date_output_name[[1]],
+      financial_year_start_month = financial_year_start_month
+    )
+  } else {
+    list(data = out, helper_fields_created = character())
+  }
 
   parse_failures <- tibble::tibble(
     original_name = selected$original_name,
@@ -314,6 +352,7 @@ data_user_mapping_standardize <- function(
 
   list(
     data = helper_result$data,
+    helper_fields_created = helper_result$helper_fields_created,
     rows_dropped = rows_dropped,
     parse_failures = parse_failures
   )
@@ -334,10 +373,16 @@ data_user_mapping_normalize_missing <- function(x) {
     "none",
     "missing",
     "unknown",
-    "-999"
+    "-999",
+    "[z]", "(z)", "[x]", "(x)",
+    "not applicable", "not available", "not accessible",
+    "data not available", "data not accessible"
   )
 
-  x_chr[tolower(x_chr) %in% missing_tokens] <- NA_character_
+  # Match whole cells before any role parser; these are missingness markers,
+  # whereas a longer category label containing the same words is still data.
+  token <- stringr::str_to_lower(stringr::str_squish(x_chr))
+  x_chr[token %in% missing_tokens] <- NA_character_
   x_chr
 }
 
@@ -345,9 +390,31 @@ data_user_mapping_normalize_missing <- function(x) {
 data_user_mapping_parse_date <- function(x) {
   x_chr <- data_user_mapping_normalize_missing(x)
 
+  # The flexible parser can extract a plausible day from an annual range.
+  # Require a complete date first, then parse distinct labels so repeated dates
+  # do not make large uploads needlessly expensive.
+  separator <- "[-/.,[:space:]]+"
+  month <- "(?:[0-9]{1,2}|[[:alpha:]]{3,9})"
+  date_shape <- paste0(
+    "(?:[0-9]{4}", separator, month, separator, "[0-9]{1,2}|",
+    "[0-9]{1,2}", separator, month, separator, "[0-9]{4}|",
+    "[[:alpha:]]{3,9}", separator, "[0-9]{1,2}", separator, "[0-9]{4}|",
+    "[0-9]{1,2}[[:alpha:]]{3,9}[0-9]{4}|",
+    "[[:alpha:]]{3,9}[0-9]{1,2}[0-9]{4}|[0-9]{4}[[:alpha:]]{3,9}[0-9]{1,2}|",
+    "[0-9]{8})"
+  )
+  time_shape <- paste0(
+    "(?:[ T][0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\\.[0-9]+)?)?",
+    "(?: ?(?:Z|[+-][0-9]{2}:?[0-9]{2}))?)?"
+  )
+  complete <- !is.na(x_chr) &
+    stringr::str_detect(x_chr, paste0("^", date_shape, time_shape, "$"))
+  values <- unique(x_chr[complete])
+  if (!length(values)) return(as.Date(rep(NA_character_, length(x_chr))))
+
   parsed <- suppressWarnings(
     lubridate::parse_date_time(
-      x_chr,
+      values,
       orders = c(
         "ymd",
         "ymd HMS",
@@ -371,7 +438,7 @@ data_user_mapping_parse_date <- function(x) {
     )
   )
 
-  as.Date(parsed)
+  as.Date(parsed)[match(x_chr, values)]
 }
 
 #' Parse selected numeric columns
@@ -448,13 +515,11 @@ data_user_mapping_parse_category <- function(x) {
     )
   }
 
-  out <- ifelse(
-    is.na(x_chr),
-    NA_character_,
-    tools::toTitleCase(tolower(trimws(x_chr)))
-  )
-
-  factor(out)
+  # Long-form data repeats the same labels across many periods. Format each
+  # distinct label once, retaining the existing case rules and missing values.
+  labels <- unique(x_chr)
+  cleaned_labels <- tools::toTitleCase(tolower(trimws(labels)))
+  factor(cleaned_labels[match(x_chr, labels)])
 }
 
 #' Check whether a selected categorical column is boolean-like
@@ -541,7 +606,8 @@ data_user_mapping_transformation_report <- function(
   mapping,
   standardized_data,
   rows_dropped = 0L,
-  parse_failures = tibble::tibble()
+  parse_failures = tibble::tibble(),
+  helper_fields_created = character()
 ) {
   selected <- mapping$selected
 
@@ -562,14 +628,9 @@ data_user_mapping_transformation_report <- function(
     columns_changed = base_columns,
     rows_dropped = rows_dropped,
     parse_failures = parse_failures,
-    helper_fields_created = c(
-      "DOTW",
-      "Month",
-      "Financial_Quarter",
-      "Year",
-      "Financial_Year",
-      "Year_Quarter"
-    ),
+    helper_fields_created = helper_fields_created,
+    time_kind = mapping$time_kind,
+    reference_time_column = selected$output_name[selected$role %in% c("date", "period")][[1]],
     columns_excluded = tibble::tibble(
       column = character(),
       reason = character()

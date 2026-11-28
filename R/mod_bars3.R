@@ -65,7 +65,7 @@ mod_bars3_ui <- function(id) {
               shinyWidgets::pickerInput(
                 inputId = ns("TimeVariable5"),
                 label = "Time variable:",
-                choices = c("Financial_Quarter", "Month"),
+                choices = character(),
                 multiple = FALSE,
                 options = list(
                   `style` = "btn-light btn-sm",
@@ -103,6 +103,11 @@ mod_bars3_ui <- function(id) {
 mod_bars3_server <- function(id, rv, pins) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
+
+    time_variable <- helper_time_selector_server(
+      input, session, rv, "TimeVariable5",
+      preferred = c("Financial_Quarter", "Month")
+    )
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("bars3_scope"))
 
@@ -168,7 +173,7 @@ mod_bars3_server <- function(id, rv, pins) {
         input$Tab14Variable1,
         input$Tab14Variable2,
         input$Tab14Variable3,
-        input$TimeVariable5,
+        time_variable(),
         rv$data
       )
 
@@ -178,7 +183,7 @@ mod_bars3_server <- function(id, rv, pins) {
 
       data_grouped_dodge_bar(
         rv$data,
-        input$TimeVariable5,
+        time_variable(),
         input$Tab14Variable1,
         input$Tab14Variable2,
         input$Tab14Variable3
@@ -240,7 +245,7 @@ mod_bars3_server <- function(id, rv, pins) {
         limits <- y_axis_limits()
 
         list(
-          TimeVariable5 = input$TimeVariable5,
+          TimeVariable5 = time_variable(),
           GroupVar1 = input$Tab14Variable1,
           GroupVar2 = input$Tab14Variable2,
           NumVar = input$Tab14Variable3,
@@ -249,7 +254,7 @@ mod_bars3_server <- function(id, rv, pins) {
         )
       }),
       title_r = shiny::reactive(glue::glue(
-        "Grouped bar: {input$Tab14Variable3} by {input$Tab14Variable2} & {input$Tab14Variable1} over {input$TimeVariable5}"
+        "Grouped bar: {input$Tab14Variable3} by {input$Tab14Variable2} & {input$Tab14Variable1} over {time_variable()}"
       )),
       pins = pins
     )

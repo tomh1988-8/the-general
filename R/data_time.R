@@ -1,0 +1,82 @@
+# Annual periods carry less information than observation dates. Keep their
+# parsing and the inventory used by all analysis pages in one place.
+data_time_period_names <- function() {
+  c("DOTW", "Month", "Financial_Quarter", "Year", "Financial_Year", "Year_Quarter")
+}
+
+data_time_kind_labels <- function() {
+  c(date = "Full date", calendar_year = "Calendar year", financial_year = "Financial year")
+}
+
+data_time_choices <- function(data, available = NULL, preferred = data_time_period_names(),
+                              allowed = data_time_period_names()) {
+  choices <- intersect(allowed, names(data))
+  if (!is.null(available)) choices <- intersect(choices, available)
+  c(intersect(preferred, choices), setdiff(choices, preferred))
+}
+
+data_time_year_column <- function(data, available = NULL) {
+  utils::head(data_time_choices(
+    data, available, preferred = c("Financial_Year", "Year"),
+    allowed = c("Financial_Year", "Year")
+  ), 1L)
+}
+
+# Area geometry needs numeric coordinates, while the labels must retain their
+# actual period meaning. Financial-year positions are years, not invented days.
+data_time_axis <- function(x) {
+  labels <- if (is.factor(x)) levels(x) else as.character(sort(unique(stats::na.omit(x))))
+  if (is.factor(x) && all(grepl("^[0-9]{4}(-[0-9]{2})?$", labels))) {
+    labels <- sort(unique(as.character(stats::na.omit(x))))
+  }
+  positions <- if (inherits(x, "yearqtr")) {
+    as.numeric(zoo::as.yearqtr(labels))
+  } else if (is.numeric(x)) {
+    as.numeric(labels)
+  } else if (all(grepl("^[0-9]{4}-[0-9]{2}$", labels))) {
+    as.integer(substr(labels, 1, 4))
+  } else if (all(grepl("^[0-9]{4}$", labels))) {
+    as.integer(labels)
+  } else {
+    seq_along(labels)
+  }
+  list(values = positions[match(as.character(x), labels)], breaks = positions, labels = labels)
+}
+
+data_time_latest_period <- function(x, time_var) {
+  # Preserve the existing month/quarter factor order. Annual integers have no
+  # factor levels, so compare their actual values instead of their row positions.
+  periods <- if (is.factor(x) && !time_var %in% c("Year", "Financial_Year")) {
+    levels(x)
+  } else sort(unique(stats::na.omit(x)))
+  utils::tail(periods, 1L)
+}
+
+data_time_parse_year <- function(x) {
+  values <- data_user_mapping_normalize_missing(x)
+  valid <- !is.na(values) & stringr::str_detect(values, "^[1-9][0-9]{3}$")
+  as.integer(ifelse(valid, values, NA_character_))
+}
+
+data_time_parse <- function(x, kind) {
+  switch(kind,
+    date = data_user_mapping_parse_date(x),
+    calendar_year = data_time_parse_year(x),
+    financial_year = data_time_parse_financial_year(x)
+  )
+}
+
+data_time_parse_financial_year <- function(x) {
+  values <- data_user_mapping_normalize_missing(x)
+  parts <- stringr::str_match(values, "^([0-9]{4})[-/]([0-9]{2}|[0-9]{4})$")
+  start <- as.integer(parts[, 2])
+  end <- parts[, 3]
+  expected_end <- start + 1L
+  valid <- !is.na(start) & start >= 1000L & start < 9999L &
+    (end == as.character(expected_end) |
+      end == substr(as.character(expected_end), 3, 4))
+  labels <- ifelse(
+    valid, paste0(start, "-", substr(as.character(expected_end), 3, 4)), NA_character_
+  )
+  factor(labels, levels = sort(unique(stats::na.omit(labels))), ordered = TRUE)
+}

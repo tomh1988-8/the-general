@@ -16,7 +16,7 @@ testthat::test_that("suggestions use cleaning without changing the raw data", {
   testthat::expect_identical(raw, before)
   testthat::expect_equal(
     suggestions$suggested_role,
-    c("date", "numeric", rep("categorical", 6), "review")
+    c("time", "numeric", rep("categorical", 6), "review")
   )
   testthat::expect_equal(suggestions$numeric_values[2], 3)
   testthat::expect_equal(suggestions$date_values[1], 3)
@@ -58,12 +58,12 @@ testthat::test_that("the messy books fixture matches all 26 labelled roles", {
   testthat::expect_setequal(
     trimws(suggestions$column[suggestions$suggested_role == "categorical"]), expected_categorical
   )
-  testthat::expect_equal(suggestions$column[suggestions$suggested_role == "date"], "Date")
+  testthat::expect_equal(suggestions$column[suggestions$suggested_role == "time"], "Date")
   board <- data_user_mapping_board(suggestions)
   testthat::expect_true(all(board$included))
   selection <- data_user_mapping_board_selection(board)
   contract <- data_ingest_uploaded_sheet(
-    books, source_name = "books-regression", date_column = selection$date,
+    books, source_name = "books-regression", time_column = selection$time, time_kind = selection$time_kind,
     numeric_columns = selection$numeric, categorical_columns = selection$categorical
   )
   testthat::expect_equal(contract$status, "ready")
@@ -81,7 +81,7 @@ testthat::test_that("the board shows selected columns, arrows and one confirmati
   html <- as.character(helper_mapping_board(shiny::NS("columns"), board, suggestions, 1L))
   modal <- as.character(helper_choose_types_modal(shiny::NS("columns")))
 
-  for (role in c("date", "numeric", "categorical")) {
+  for (role in c("time", "numeric", "categorical")) {
     testthat::expect_match(html, paste0('data-role="', role, '"'), fixed = TRUE)
   }
   for (column in names(raw)) {
@@ -89,7 +89,7 @@ testthat::test_that("the board shows selected columns, arrows and one confirmati
   }
   testthat::expect_match(html, 'id="columns-map_include_1"', fixed = TRUE)
   testthat::expect_match(html, 'checked="checked"', fixed = TRUE)
-  testthat::expect_match(html, 'aria-label="Move cases to Date"', fixed = TRUE)
+  testthat::expect_match(html, 'aria-label="Move cases to Time"', fixed = TRUE)
   testthat::expect_match(html, 'aria-label="Move cases to Categorical"', fixed = TRUE)
   testthat::expect_match(modal, "Confirm columns", fixed = TRUE)
   testthat::expect_match(modal, "Suggestions can be wrong.", fixed = TRUE)
@@ -131,7 +131,7 @@ testthat::test_that("review supports edits, confirmation, cancel and fresh uploa
     testthat::expect_null(rv$data)
     testthat::expect_match(as.character(modal), "Confirm columns", fixed = TRUE)
     draft <- data_user_mapping_board_selection(mapping_draft())
-    testthat::expect_equal(draft$date, "event_date")
+    testthat::expect_equal(draft$time, "event_date")
     testthat::expect_equal(draft$numeric, c("cases", "rating"))
     testthat::expect_equal(draft$categorical, c("region", "learner_id"))
 
@@ -149,11 +149,11 @@ testthat::test_that("review supports edits, confirmation, cancel and fresh uploa
     session$setInputs(map_open = 2)
     testthat::expect_true(mapping_draft()$included[2])
 
-    # Reject no date or multiple dates without changing the loaded dataset.
+    # Reject no time field or multiple time fields without changing loaded data.
     edit(1, "include", FALSE)
     session$setInputs(map_apply = 1)
     testthat::expect_null(rv$data)
-    testthat::expect_match(notification, "exactly one date", fixed = TRUE)
+    testthat::expect_match(notification, "exactly one time", fixed = TRUE)
     edit(1, "include", TRUE)
     edit(3, "also_categorical", TRUE)
     session$setInputs(map_apply = 2)
@@ -183,5 +183,45 @@ testthat::test_that("review supports edits, confirmation, cancel and fresh uploa
     edit(3, "right", epoch = old_epoch)
     testthat::expect_identical(mapping_draft(), fresh)
     testthat::expect_false(mapping_draft()$also_categorical[3])
+  })
+})
+
+testthat::test_that("annual upload review confirms the time kind and rejects an invalid change", {
+  notification <- NULL
+  testthat::local_mocked_bindings(
+    showModal = function(...) {}, removeModal = function(...) {},
+    showNotification = function(ui, ...) { notification <<- as.character(ui) },
+    .package = "shiny"
+  )
+  upload <- tempfile(fileext = ".csv")
+  withr::defer(unlink(upload))
+  readr::write_csv(tibble::tibble(
+    Financial_year = c("2021-22", "2022-23", "2023-24"),
+    Cases = c("10", "20", "30"), Region = rep("North", 3),
+    Code = c("2021", "2022", "2023")
+  ), upload)
+  shiny::testServer(mod_global_filter_server, {
+    session$setInputs(files = data.frame(name = "annual.csv", datapath = upload))
+    session$setInputs(map_open = 1)
+    selection <- data_user_mapping_board_selection(mapping_draft())
+    testthat::expect_equal(selection$time, "Financial_year")
+    testthat::expect_equal(selection$time_kind, "financial_year")
+    testthat::expect_equal(mapping_draft()$role[4], "numeric")
+    session$setInputs(map_apply = 1)
+    testthat::expect_true(rv$step2_done)
+    testthat::expect_equal(rv$capabilities$available_vars$time_vars, "Financial_Year")
+    loaded <- rv$data
+
+    session$setInputs(map_open = 2)
+    session$setInputs(map_edit = list(
+      index = 1, epoch = mapping_epoch(), action = "time_kind", value = "calendar_year"
+    ))
+    session$setInputs(map_apply = 2)
+    testthat::expect_identical(rv$data, loaded)
+    testthat::expect_true(mapping_is_open())
+    testthat::expect_match(notification, "no valid", ignore.case = TRUE)
+    session$setInputs(map_cancel = 1)
+    session$setInputs(map_open = 3)
+    testthat::expect_equal(mapping_draft()$time_kind[1], "financial_year")
   })
 })

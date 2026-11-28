@@ -90,6 +90,15 @@ mod_density_server <- function(id, rv, pins) {
     session_code <- session$userData$sessionCode
     dropdown_container <- paste0("#", ns("density_scope"))
 
+    year_column <- shiny::reactive({
+      column <- data_time_year_column(rv$data, rv$capabilities$available_vars$time_vars)
+      shiny::req(length(column) == 1L)
+      column
+    })
+    year_choices <- shiny::reactive({
+      sort(unique(stats::na.omit(as.character(rv$data[[year_column()]]))))
+    })
+
     if (is.null(session_code)) {
       session_code <- "unknown"
     }
@@ -130,25 +139,20 @@ mod_density_server <- function(id, rv, pins) {
 
     output$tab17_variable3_picker <- shiny::renderUI({
       shiny::req(rv$data)
-      shiny::req("Financial_Year" %in% names(rv$data))
-
-      year_choices <- rv$data$Financial_Year |>
-        as.character() |>
-        unique() |>
-        stats::na.omit() |>
-        sort()
-
-      shiny::req(length(year_choices) > 0L)
+      choices <- year_choices()
+      shiny::req(length(choices) > 0L)
+      current <- shiny::isolate(input$Tab17Variable3)
+      selected <- if (length(current) == 1L && current %in% choices) current else utils::tail(choices, 1L)
 
       logger::log_info(glue::glue(
-        "[Session {session_code}] Tab17: Rendering financial year choices: {paste(year_choices, collapse = ', ')}"
+        "[Session {session_code}] Tab17: Rendering {year_column()} choices: {paste(choices, collapse = ', ')}"
       ))
 
       shinyWidgets::pickerInput(
         inputId = ns("Tab17Variable3"),
-        label = "Select a year:",
-        choices = year_choices,
-        selected = year_choices[[length(year_choices)]],
+        label = if (year_column() == "Financial_Year") "Select a financial year:" else "Select a calendar year:",
+        choices = choices,
+        selected = selected,
         multiple = FALSE,
         options = list(
           `style` = "btn-light btn-sm",
@@ -168,14 +172,16 @@ mod_density_server <- function(id, rv, pins) {
       )
 
       logger::log_info(glue::glue(
-        "[Session {session_code}] Tab17: Processing density data | group={input$Tab17Variable1} | numeric={input$Tab17Variable2} | financial_year={input$Tab17Variable3}"
+        "[Session {session_code}] Tab17: Processing density data | group={input$Tab17Variable1} | numeric={input$Tab17Variable2} | period={input$Tab17Variable3} | time_field={year_column()}"
       ))
 
+      shiny::req(input$Tab17Variable3 %in% year_choices())
       out <- data_density(
         data = rv$data,
         group_var = input$Tab17Variable1,
         num_var = input$Tab17Variable2,
-        fy_choice = as.character(input$Tab17Variable3)
+        fy_choice = as.character(input$Tab17Variable3),
+        year_column = year_column()
       )
 
       logger::log_info(glue::glue(
@@ -220,7 +226,8 @@ mod_density_server <- function(id, rv, pins) {
       params_r = shiny::reactive(list(
         GroupVar = input$Tab17Variable1,
         NumVar = input$Tab17Variable2,
-        Year = input$Tab17Variable3
+        Year = input$Tab17Variable3,
+        YearColumn = year_column()
       )),
       title_r = shiny::reactive(glue::glue(
         "Density: {input$Tab17Variable2} by {input$Tab17Variable1} ({input$Tab17Variable3})"

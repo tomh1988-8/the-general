@@ -83,6 +83,13 @@ plot_time_breaks <- function(df, time_var, time_in) {
 
   time_vals <- df[[time_var]]
 
+  if (identical(time_in, "Financial_Year")) {
+    years <- sort(unique(as.character(stats::na.omit(time_vals))))
+    if (length(years) <= 6L) return(years)
+    # Retain the first and last year while keeping long annual labels legible.
+    return(years[unique(round(seq(1, length(years), length.out = 6L)))])
+  }
+
   if (identical(time_in, "Financial_Quarter")) {
     return(unique(time_vals))
   }
@@ -393,9 +400,12 @@ plot_stacked_area <- function(
   TimeSym <- rlang::sym(time_var)
   GroupSym <- rlang::sym(group_var)
 
+  axis <- data_time_axis(df[[time_var]])
+  df$.period_position <- axis$values
+
   plt <- ggplot2::ggplot(
     df,
-    ggplot2::aes(x = !!TimeSym, y = Mean, fill = !!GroupSym)
+    ggplot2::aes(x = !!rlang::sym(".period_position"), y = Mean, fill = !!GroupSym, group = !!GroupSym)
   ) +
     ggplot2::geom_area(
       colour = "#333333",
@@ -403,6 +413,7 @@ plot_stacked_area <- function(
       show.legend = FALSE
     ) +
     scale_fill_general() +
+    ggplot2::scale_x_continuous(breaks = axis$breaks, labels = axis$labels, name = time_var) +
     ggplot2::theme_classic() +
     theme_general() +
     ggplot2::theme(legend.title = ggplot2::element_blank()) +
@@ -442,9 +453,11 @@ plot_proportional_area <- function(
   y_min = NA_real_,
   y_max = NA_real_
 ) {
+  axis <- data_time_axis(df$Time)
+  df$.period_position <- axis$values
   plt <- ggplot2::ggplot(
     df,
-    ggplot2::aes(x = Time, y = Percentage, fill = Condition)
+    ggplot2::aes(x = !!rlang::sym(".period_position"), y = Percentage, fill = Condition, group = Condition)
   ) +
     ggplot2::geom_area(
       alpha = 0.6,
@@ -452,6 +465,7 @@ plot_proportional_area <- function(
       colour = "#333333"
     ) +
     scale_fill_general() +
+    ggplot2::scale_x_continuous(breaks = axis$breaks, labels = axis$labels, name = "Period") +
     ggplot2::theme_classic() +
     theme_general() +
     ggplot2::theme(
