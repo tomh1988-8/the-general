@@ -1,9 +1,12 @@
 #' Shared Custom Theme for Plots
+#' @param x_angle Rotation of X-axis tick labels in degrees.
 #' @keywords internal
-theme_general <- function() {
+theme_general <- function(x_angle = 0) {
   ggplot2::theme(
     text = ggplot2::element_text(size = 15),
-    axis.text.x = ggplot2::element_text(color = "#333333"),
+    axis.text.x = ggplot2::element_text(
+      color = "#333333", angle = x_angle, hjust = if (x_angle == 0) 0.5 else 1, vjust = 1
+    ),
     axis.text.y = ggplot2::element_text(color = "#333333"),
     strip.background = ggplot2::element_rect(
       colour = "#333333",
@@ -23,6 +26,20 @@ theme_general <- function() {
     legend.text = ggplot2::element_text(colour = "#333333"),
     legend.title = ggplot2::element_text(colour = "#333333")
   )
+}
+
+# Axis labels abbreviate magnitudes without rescaling observations or tooltips.
+plot_axis_number_labels <- function(x) {
+  vapply(x, function(value) {
+    if (is.na(value)) return(NA_character_)
+    magnitude <- abs(value)
+    if (magnitude >= 1e9) {
+      return(format(value, scientific = TRUE, trim = TRUE, digits = 7))
+    }
+    if (magnitude >= 1e6) return(sprintf("%.1fM", value / 1e6))
+    if (magnitude >= 1e4) return(sprintf("%.1fK", value / 1e3))
+    format(value, scientific = FALSE, trim = TRUE)
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' Shared palette for General plots
@@ -162,6 +179,7 @@ plot_line_single_variable <- function(
   plt +
     ggplot2::theme_bw() +
     theme_general() +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::ylab(num_var)
 }
 
@@ -194,6 +212,7 @@ plot_grouped_lines <- function(
     ggplot2::geom_point() +
     ggplot2::theme_classic() +
     theme_general() +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     scale_colour_general() +
     ggplot2::ylab(num_var)
 
@@ -245,7 +264,8 @@ plot_simple_bar <- function(
     ) +
     scale_fill_general() +
     ggplot2::theme_classic() +
-    theme_general() +
+    theme_general(x_angle = 45) +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::ylab(num_var)
 
   if (!is.na(y_min) || !is.na(y_max)) {
@@ -293,7 +313,8 @@ plot_stacked_bar <- function(
     ) +
     scale_fill_general() +
     ggplot2::theme_classic() +
-    theme_general() +
+    theme_general(x_angle = 45) +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::ylab(num_var)
 
   if (!is.na(y_min) || !is.na(y_max)) {
@@ -349,7 +370,8 @@ plot_grouped_dodge_bar <- function(
     ) +
     scale_fill_general() +
     ggplot2::theme_classic() +
-    theme_general() +
+    theme_general(x_angle = 45) +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::ylab(num_var)
 
   if (!is.na(y_min) || !is.na(y_max)) {
@@ -401,7 +423,8 @@ plot_stacked_area <- function(
     scale_fill_general() +
     ggplot2::scale_x_continuous(breaks = axis$breaks, labels = axis$labels, name = time_var) +
     ggplot2::theme_classic() +
-    theme_general() +
+    theme_general(x_angle = 45) +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::theme(legend.title = ggplot2::element_blank()) +
     ggplot2::ylab(num_var)
 
@@ -453,7 +476,8 @@ plot_proportional_area <- function(
     scale_fill_general() +
     ggplot2::scale_x_continuous(breaks = axis$breaks, labels = axis$labels, name = "Period") +
     ggplot2::theme_classic() +
-    theme_general() +
+    theme_general(x_angle = 45) +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::theme(
       legend.text = ggplot2::element_text(colour = "#333333", size = 8),
       legend.title = ggplot2::element_blank()
@@ -512,6 +536,7 @@ plot_scatter_grouped <- function(
     scale_colour_general() +
     ggplot2::theme_bw() +
     theme_general() +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::theme(
       legend.background = ggplot2::element_blank(),
       legend.key = ggplot2::element_blank(),
@@ -556,6 +581,7 @@ plot_density <- function(df, group_var, num_var) {
     scale_fill_general() +
     ggplot2::theme_classic() +
     theme_general() +
+    ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +
     ggplot2::theme(
       legend.text = ggplot2::element_text(colour = "#333333", size = 8),
       legend.title = ggplot2::element_blank()

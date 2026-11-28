@@ -184,10 +184,6 @@ mod_bars_server <- function(id, rv, pins) {
         y_max = limits$max
       )
 
-      if (identical(input$Tab12Variable1, "Cat_Income_Band")) {
-        p <- p + ggplot2::theme(axis.text.x = ggplot2::element_blank())
-      }
-
       p
     })
 

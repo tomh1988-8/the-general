@@ -402,6 +402,8 @@ dashboard_r_scripts_script_text <- function(
     "# 5. Plot -----------------------------------------------------------------",
     "# The General's palette, in the same order as the dashboard.",
     paste0("palette <- ", dashboard_r_scripts_literal(general_palette())), "",
+    "# Abbreviate axis labels only; the measurements keep their original units.",
+    setting("label_y_axis", plot_axis_number_labels), "",
     dashboard_r_scripts_plot(type), "",
     if (is_line) c(
       "if (!is.null(axis_breaks)) {",
@@ -410,11 +412,14 @@ dashboard_r_scripts_script_text <- function(
       "}", ""
     ),
     "plot <- plot +",
+    "  scale_y_continuous(labels = label_y_axis) +",
     if (type %in% c("line_single", "scatter")) "  theme_bw(base_size = 15) +" else
       "  theme_classic(base_size = 15) +",
     "  theme(",
     "    text = element_text(colour = \"#333333\"),",
     "    axis.text = element_text(colour = \"#333333\"),",
+    if (type %in% c("bar_simple", "bar_stacked", "bar_grouped", "area_stacked", "area_percent"))
+      "    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1),",
     "    legend.text = element_text(size = 10)",
     "  ) +",
     "  labs(title = plot_title)", "",
