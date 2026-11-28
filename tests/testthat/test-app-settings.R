@@ -6,9 +6,9 @@ testthat::test_that("CSV upload defaults to no cap and permits an explicit hosti
   ))
   the_general_app()
   testthat::expect_true(is.infinite(getOption("shiny.maxRequestSize")))
-  testthat::expect_match(
-    as.character(mod_global_filter_ui("upload")), "No file-size cap set.", fixed = TRUE
-  )
+  testthat::expect_false(grepl(
+    "file-size cap|Maximum CSV size", as.character(mod_global_filter_ui("upload"))
+  ))
 
   options(the_general.max_upload_mib = 128)
   the_general_app()

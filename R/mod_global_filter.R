@@ -57,10 +57,10 @@ mod_global_filter_ui <- function(id) {
             accept = ".csv",
             multiple = FALSE
           ),
-          shiny::helpText({
+          {
             limit <- getOption("shiny.maxRequestSize", Inf) / 1024^2
-            if (is.infinite(limit)) "No file-size cap set." else paste0("Maximum CSV size: ", limit, " MiB.")
-          })
+            if (is.finite(limit)) shiny::helpText(paste0("Maximum CSV size: ", limit, " MiB."))
+          }
         )
       ),
 
