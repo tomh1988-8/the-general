@@ -62,164 +62,17 @@ dashboard_pin_table_data <- function(pin_list, ns = identity) {
   )
 }
 
-dashboard_pin_validate <- function(pin, data) {
-  spec <- dashboard_r_scripts_spec(pin)
-  required <- unlist(spec[intersect(
-    names(spec), c("time", "value", "group", "group2", "x", "y", "year_column")
-  )], use.names = FALSE)
-  missing <- setdiff(required, names(data))
-  if (length(missing)) {
-    stop(paste0(
-      "Pinned view needs unavailable columns: ", paste(missing, collapse = ", "),
-      ". Recreate the view for this dataset."
-    ), call. = FALSE)
-  }
-  invisible(TRUE)
-}
-
 #' Build dashboard pin data
 #' @keywords internal
 dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
-  dashboard_pin_validate(pin, rv_data)
-  params <- pin$params
-
-  switch(
-    pin$type,
-    "line_single" = data_line_single_variable(
-      rv_data,
-      rv_unfiltered,
-      params$TimeVariable,
-      params$NumericVariable
-    ),
-    "line_grouped" = data_grouped_lines(
-      rv_data,
-      rv_unfiltered,
-      params$TimeVariable2,
-      params$GroupVar,
-      params$NumVar
-    ),
-    "bar_simple" = data_simple_bar(
-      rv_data,
-      params$TimeVariable3,
-      params$GroupVar,
-      params$NumVar
-    ),
-    "bar_stacked" = data_stacked_bar(
-      rv_data,
-      params$TimeVariable4,
-      params$GroupVar1,
-      params$GroupVar2,
-      params$NumVar
-    ),
-    "bar_grouped" = data_grouped_dodge_bar(
-      rv_data,
-      params$TimeVariable5,
-      params$GroupVar1,
-      params$GroupVar2,
-      params$NumVar
-    ),
-    "area_stacked" = data_stacked_area(
-      data = rv_data,
-      time_var = params$TimeVariable6,
-      group_var = params$GroupingVar,
-      num_var = params$NumericVar
-    ),
-    "area_percent" = data_proportional_area(
-      data = rv_data,
-      time_var = params$TimeVariable7,
-      group_var = params$GroupingVar
-    ),
-    "scatter" = data_scatter_grouped(
-      rv_data,
-      params$GroupVar,
-      params$X,
-      params$Y
-    ),
-    "density" = data_density(
-      data = rv_data,
-      group_var = params$GroupVar,
-      num_var = params$NumVar,
-      fy_choice = as.character(params$Year),
-      year_column = params$YearColumn %||% "Financial_Year"
-    ),
-    stop("Unsupported pin type: ", pin$type)
-  )
+  chart_data(dashboard_pin_view(pin), rv_data, rv_unfiltered)
 }
 
 #' Build dashboard pin plot
 #' @keywords internal
 dashboard_pin_plot <- function(pin, rv_data, rv_unfiltered = NULL) {
-  params <- pin$params
-  data <- dashboard_pin_data(pin, rv_data, rv_unfiltered)
-
-  switch(
-    pin$type,
-    "line_single" = plot_line_single_variable(
-      data,
-      params$TimeVariable,
-      params$NumericVariable,
-      params$TimeVariable,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "line_grouped" = plot_grouped_lines(
-      data,
-      params$TimeVariable2,
-      params$GroupVar,
-      params$NumVar,
-      params$TimeVariable2,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "bar_simple" = plot_simple_bar(
-      data,
-      params$GroupVar,
-      params$NumVar,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "bar_stacked" = plot_stacked_bar(
-      data,
-      params$GroupVar1,
-      params$GroupVar2,
-      params$NumVar,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "bar_grouped" = plot_grouped_dodge_bar(
-      data,
-      params$GroupVar1,
-      params$GroupVar2,
-      params$NumVar,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "area_stacked" = plot_stacked_area(
-      df = data,
-      time_var = params$TimeVariable6,
-      group_var = params$GroupingVar,
-      num_var = params$NumericVar,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "area_percent" = plot_proportional_area(
-      data,
-      y_min = params$YAxisMin %||% NA_real_,
-      y_max = params$YAxisMax %||% NA_real_
-    ),
-    "scatter" = plot_scatter_grouped(
-      data,
-      params$GroupVar,
-      params$X,
-      params$Y
-    ),
-    "density" = plot_density(
-      df = data,
-      group_var = params$GroupVar,
-      num_var = params$NumVar
-    ),
-    stop("Unsupported pin type: ", pin$type)
-  )
+  view <- dashboard_pin_view(pin)
+  chart_plot(view, chart_data(view, rv_data, rv_unfiltered))
 }
 
 #' Dashboard pin preview output

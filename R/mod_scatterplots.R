@@ -30,7 +30,7 @@ mod_scatterplots_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot19_pin"
+              pin_id = ns("plot19_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -148,49 +148,30 @@ mod_scatterplots_server <- function(id, rv, pins) {
       )
     })
 
-    table19_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab19Variable1,
-        input$Tab19Variable2,
-        input$Tab19Variable3,
-        rv$data
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Filtering for scatter: {input$Tab19Variable1}, {input$Tab19Variable2}, {input$Tab19Variable3}"
-      ))
-
-      data_scatter_grouped(
         rv$data,
         input$Tab19Variable1,
         input$Tab19Variable2,
         input$Tab19Variable3
       )
-    })
-
-    table19_plot <- shiny::reactive({
-      shiny::req(
-        input$Tab19Variable1,
-        input$Tab19Variable2,
-        input$Tab19Variable3,
-        rv$data
-      )
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Building ggplot for scatter"
-      ))
-
-      plot_scatter_grouped(
-        table19_data(),
-        input$Tab19Variable1,
-        input$Tab19Variable2,
-        input$Tab19Variable3,
-        y_min = limits$min,
-        y_max = limits$max
+      chart_view(
+        "scatter",
+        list(
+          group = input$Tab19Variable1,
+          x = input$Tab19Variable2,
+          y = input$Tab19Variable3
+        )
       )
     })
+
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table19_data <- chart$data
+    table19_plot <- chart$plot
 
     pinModuleServer(
       "plot19_pin",
@@ -212,18 +193,7 @@ mod_scatterplots_server <- function(id, rv, pins) {
           )
         })
       },
-      type = "scatter",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          GroupVar = input$Tab19Variable1,
-          X = input$Tab19Variable2,
-          Y = input$Tab19Variable3,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Scatter: {input$Tab19Variable2} vs {input$Tab19Variable3} by {input$Tab19Variable1}"
       )),

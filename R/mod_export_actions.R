@@ -3,7 +3,7 @@
 #' @param csv Logical, include CSV download button
 #' @param plot Logical, include Plot download button
 #' @param pin Logical, include Pin to Dashboard button
-#' @param pin_id Character, the base namespace ID used for the pinModule (e.g. "plot10_pin").
+#' @param pin_id Fully namespaced pin-module ID, supplied by its owning chart page.
 #' @export
 mod_export_actions_ui <- function(
   id,
@@ -14,19 +14,7 @@ mod_export_actions_ui <- function(
 ) {
   ns <- shiny::NS(id)
 
-  # Dynamically reconstruct the parent module's namespace to target the pin button correctly
-  btn_id <- if (pin && !is.null(pin_id)) {
-    parts <- strsplit(id, "-")[[1]]
-    if (length(parts) > 1) {
-      # Extract everything before the last hyphen (e.g., "mod_lines1" from "mod_lines1-export_10")
-      parent_ns <- paste(parts[-length(parts)], collapse = "-")
-      shiny::NS(shiny::NS(parent_ns, pin_id), "pin")
-    } else {
-      shiny::NS(pin_id, "pin")
-    }
-  } else {
-    NULL
-  }
+  btn_id <- if (pin && !is.null(pin_id)) shiny::NS(pin_id, "pin")
 
   shiny::div(
     class = "d-flex flex-wrap align-items-center",
@@ -58,6 +46,8 @@ mod_export_actions_ui <- function(
         inputId = btn_id,
         label = htmltools::HTML('<i class="fa-solid fa-gauge-high"></i>'),
         class = "btn-icon",
+        `data-general-pin-plot` = shiny::NS(pin_id, "out"),
+        `data-general-pin-legend` = shiny::NS(pin_id, "legend"),
         title = "Add to Dashboard"
       )
     }

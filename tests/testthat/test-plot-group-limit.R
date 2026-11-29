@@ -54,7 +54,7 @@ testthat::test_that("the second bar grouping field is checked and unused levels 
   data <- tibble::tibble(
     Group = factor(sprintf("Group %03d", 1:12), levels = sprintf("Group %03d", 1:100)), Mean = 1:12
   )
-  plot <- plot_simple_bar(data, "Group", "Value")
+  plot <- chart_plot(chart_view("bar_simple", list(group = "Group", value = "Value")), data)
   testthat::expect_equal(nrow(ggplot2::ggplot_build(plot)$data[[1]]), 12L)
 })
 

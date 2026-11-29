@@ -77,7 +77,7 @@ helper_choose_types_modal <- function(ns) {
 helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
   roles <- c("time", "numeric", "categorical")
   labels <- c(time = "Time", numeric = "Numeric", categorical = "Categorical")
-  active_roles <- data_user_mapping_board_roles(board)
+  active_roles <- column_review_roles(board)
   event_js <- function(i, action, checkbox = FALSE) {
     payload <- jsonlite::toJSON(
       list(index = i, action = action, epoch = epoch), auto_unbox = TRUE
@@ -192,5 +192,5 @@ helper_mapping_board <- function(ns, board, suggestions, epoch, focus = NULL) {
     )", jsonlite::toJSON(target, auto_unbox = TRUE), jsonlite::toJSON(fallback, auto_unbox = TRUE))))
   }
 
-  shiny::tagList(shiny::div(class = "general-mapping-board", lanes), extra, focus_script)
+  shiny::tagList(shiny::div(class = "general-mapping-board", `data-review-epoch` = epoch, lanes), extra, focus_script)
 }

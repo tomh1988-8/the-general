@@ -30,7 +30,7 @@ mod_bars3_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot14_pin"
+              pin_id = ns("plot14_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -168,52 +168,32 @@ mod_bars3_server <- function(id, rv, pins) {
       )
     })
 
-    table14_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab14Variable1,
-        input$Tab14Variable2,
-        input$Tab14Variable3,
-        time_variable(),
-        rv$data
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Processing data for table 14"
-      ))
-
-      data_grouped_dodge_bar(
         rv$data,
         time_variable(),
         input$Tab14Variable1,
         input$Tab14Variable2,
         input$Tab14Variable3
       )
+      chart_view(
+        "bar_grouped",
+        list(
+          time = time_variable(),
+          group = input$Tab14Variable1,
+          group2 = input$Tab14Variable2,
+          value = input$Tab14Variable3
+        )
+      )
     })
 
-    table14_plot <- shiny::reactive({
-      shiny::req(
-        input$Tab14Variable1,
-        input$Tab14Variable2,
-        input$Tab14Variable3
-      )
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Generating plot for table 14"
-      ))
-
-      p <- plot_grouped_dodge_bar(
-        table14_data(),
-        input$Tab14Variable1,
-        input$Tab14Variable2,
-        input$Tab14Variable3,
-        y_min = limits$min,
-        y_max = limits$max
-      )
-
-      p
-    })
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table14_data <- chart$data
+    table14_plot <- chart$plot
 
     pinModuleServer(
       "plot14_pin",
@@ -236,19 +216,7 @@ mod_bars3_server <- function(id, rv, pins) {
             plotly::layout(showlegend = FALSE)
         })
       },
-      type = "bar_grouped",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable5 = time_variable(),
-          GroupVar1 = input$Tab14Variable1,
-          GroupVar2 = input$Tab14Variable2,
-          NumVar = input$Tab14Variable3,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Grouped bar: {input$Tab14Variable3} by {input$Tab14Variable2} & {input$Tab14Variable1} over {time_variable()}"
       )),

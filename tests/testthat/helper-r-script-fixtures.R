@@ -43,6 +43,7 @@ r_script_pins <- function() {
 }
 
 r_script_canonical <- function(data) {
+  data <- tibble::as_tibble(lapply(data, identity))
   if ("period" %in% names(data)) data$period <- as.character(data$period)
   data |>
     dplyr::mutate(dplyr::across(dplyr::where(is.factor), as.character)) |>
@@ -51,11 +52,11 @@ r_script_canonical <- function(data) {
     tibble::as_tibble()
 }
 
-# Adapt only output names/types; the app's functions are the independent reference.
+# Compare output adapters in common roles; worked examples check the calculations independently.
 r_script_expected <- function(pin, data, all_data) {
   withr::local_seed(42)
   expected <- dashboard_pin_data(pin, data, all_data)
-  spec <- dashboard_r_scripts_spec(pin)
+  spec <- dashboard_pin_spec(pin)
   if (pin$type == "scatter") {
     return(tibble::tibble(group = as.character(expected[[spec$group]]),
                           x = expected[[spec$x]], y = expected[[spec$y]]))

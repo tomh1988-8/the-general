@@ -30,7 +30,7 @@ mod_areas2_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot16_pin"
+              pin_id = ns("plot16_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -130,39 +130,28 @@ mod_areas2_server <- function(id, rv, pins) {
       )
     })
 
-    table16_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab16Variable1,
+        rv$data,
         time_variable(),
-        rv$data
+        input$Tab16Variable1
       )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Processing data for table 16"
-      ))
-
-      data_proportional_area(
-        data = rv$data,
-        time_var = time_variable(),
-        group_var = input$Tab16Variable1
+      chart_view(
+        "area_percent",
+        list(
+          time = time_variable(),
+          group = input$Tab16Variable1
+        )
       )
     })
 
-    table16_plot <- shiny::reactive({
-      shiny::req(input$Tab16Variable1, time_variable())
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Generating plot for table 16"
-      ))
-
-      plot_proportional_area(
-        table16_data(),
-        y_min = limits$min,
-        y_max = limits$max
-      )
-    })
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table16_data <- chart$data
+    table16_plot <- chart$plot
 
     pinModuleServer(
       "plot16_pin",
@@ -177,17 +166,7 @@ mod_areas2_server <- function(id, rv, pins) {
           plotly_general(table16_plot(), tooltip = c("x", "y", "fill"))
         })
       },
-      type = "area_percent",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable7 = time_variable(),
-          GroupingVar = input$Tab16Variable1,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Proportional area: {input$Tab16Variable1} over {time_variable()}"
       )),

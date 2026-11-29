@@ -1,5 +1,8 @@
 # R/imports.R
 
+#' @importFrom magrittr %>%
+#' @importFrom rlang .data
+
 # Core Shiny
 #' @importFrom shiny
 #'   shinyApp

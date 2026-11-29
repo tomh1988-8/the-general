@@ -125,6 +125,56 @@ test_that("pin module captures dashboard pin metadata", {
   )
 })
 
+test_that("pinning retains the current legend selection without leaking it into later pins", {
+  pins <- shiny::reactiveVal(list())
+  shiny::testServer(pinModuleServer, args = list(
+    render_fn = function(output, session, out_id) {
+      output[[out_id]] <- shiny::renderText("chart")
+    },
+    view_r = shiny::reactive(chart_view("density",
+      list(group = "Cat_region", value = "Num_entries", year_column = "Financial_Year"),
+      year = "2024-25")),
+    pins = pins
+  ), {
+    session$setInputs(legend = list(
+      visible = c("Wales", "London", "Yorkshire"), hidden = "Scotland"
+    ), pin = 1)
+    expect_equal(pins()[[1]]$options$visible_groups, c("Wales", "London", "Yorkshire"))
+
+    session$setInputs(legend = list(visible = list(), hidden = c("Wales", "Scotland")), pin = 2)
+    expect_identical(pins()[[2]]$options$visible_groups, character())
+
+    session$setInputs(legend = list(visible = c("Wales", "Scotland"), hidden = list()), pin = 3)
+    expect_null(pins()[[3]]$options$visible_groups)
+    expect_equal(pins()[[1]]$options$visible_groups, c("Wales", "London", "Yorkshire"))
+  })
+})
+
+test_that("an all-hidden line stays empty when Home no longer needs a comparison series", {
+  fixture <- r_script_fixture()
+  pin <- r_script_pins()[[1]]
+  pin$params$VisibleGroups <- character()
+  expect_equal(nrow(dashboard_pin_data(pin, fixture$all, fixture$all)), 0L)
+})
+
+test_that("standalone line exports keep an empty legend selection without a comparison", {
+  fixture <- r_script_fixture()
+  pin <- r_script_pins()[[1]]
+  pin$params$VisibleGroups <- character()
+  for (format in c("r", "quarto")) {
+    directory <- withr::local_tempdir()
+    archive <- file.path(directory, paste0(format, ".zip"))
+    dashboard_export_write_zip(list(pin), archive, fixture$all, fixture$all, format)
+    utils::unzip(archive, exdir = directory)
+    actual <- if (format == "r") {
+      r_script_execute(file.path(directory, "01_line_single.R"), directory)
+    } else {
+      quarto_export_execute(file.path(directory, "01_line_single.qmd"), directory)$data
+    }
+    expect_equal(nrow(actual), 0L, info = format)
+  }
+})
+
 testthat::test_that("dashboard R script export filenames are stable", {
   pin <- list(
     type = "bar_simple",

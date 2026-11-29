@@ -30,7 +30,7 @@ mod_lines_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot10_pin"
+              pin_id = ns("plot10_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -127,39 +127,29 @@ mod_lines_server <- function(id, rv, pins) {
       )
     })
 
-    table10_data <- shiny::reactive({
-      shiny::req(input$Tab10Variable1, time_variable(), rv$data)
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Preparing data for plot 10"
-      ))
-
-      data_line_single_variable(
+    view <- shiny::reactive({
+      shiny::req(
         rv$data,
-        rv$unfiltered,
         time_variable(),
         input$Tab10Variable1
       )
-    })
-
-    table10_plot <- shiny::reactive({
-      shiny::req(time_variable(), input$Tab10Variable1)
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Preparing plot 10"
-      ))
-
-      plot_line_single_variable(
-        table10_data(),
-        time_variable(),
-        input$Tab10Variable1,
-        time_variable(),
-        y_min = limits$min,
-        y_max = limits$max
+      chart_view(
+        "line_single",
+        list(
+          time = time_variable(),
+          value = input$Tab10Variable1
+        )
       )
     })
+
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      reference_r = shiny::reactive(rv$unfiltered),
+      limits_r = y_axis_limits
+    )
+    table10_data <- chart$data
+    table10_plot <- chart$plot
 
     pinModuleServer(
       "plot10_pin",
@@ -172,17 +162,7 @@ mod_lines_server <- function(id, rv, pins) {
           plotly::ggplotly(table10_plot(), tooltip = c("x", "y"))
         })
       },
-      type = "line_single",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable = time_variable(),
-          NumericVariable = input$Tab10Variable1,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Line plot: {input$Tab10Variable1} over {time_variable()}"
       )),

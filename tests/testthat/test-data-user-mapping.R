@@ -295,11 +295,9 @@ testthat::test_that("mapped financial years are usable by density filtering", {
 
   testthat::expect_equal(year_choices, c("2023-24", "2024-25"))
 
-  density_data <- data_density(
-    data = contract$standardized_data,
-    group_var = "Cat_region",
-    num_var = "Num_score",
-    fy_choice = "2023-24"
+  density_data <- chart_data(
+    chart_view("density", list(group = "Cat_region", value = "Num_score", year_column = "Financial_Year"),
+               year = "2023-24"), contract$standardized_data
   )
 
   testthat::expect_gt(nrow(density_data), 0)

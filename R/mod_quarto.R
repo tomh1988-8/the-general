@@ -63,6 +63,7 @@ dashboard_quarto_readme <- function(pin_list, bundled = FALSE, comparison = FALS
     if (comparison) "dashboard_all_data.csv contains the full mapped data for line comparisons.",
     "Check both CSVs before sharing a pack that contains line comparisons.",
     "Pins are recipes: data reflects the current Home filter, not the pin-time rows.",
+    "The saved legend selection is applied after calculations; bundled input CSVs retain the calculation population.",
     "Scatter samples use seed 42; a live app sample may differ.",
     "The commented calculations retain each dashboard view's existing rules.", "",
     "Included reports:",
