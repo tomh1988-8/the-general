@@ -45,6 +45,7 @@ app_ui <- function(request) {
       ),
 
       shiny::tags$head(
+        shiny::tags$script(src = "www/js/general.plotly.pin.js"),
         shiny::tags$link(
           rel = "stylesheet",
           type = "text/css",

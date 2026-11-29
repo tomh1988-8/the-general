@@ -17,6 +17,20 @@ testthat::test_that("Y-axis labels use plain numbers, K, M and then scientific n
                          c("1e+09", "1.001e+09", "1.002e+09"))
 })
 
+testthat::test_that("density X labels use the shared compact labels without changing hover values", {
+  fixture <- r_script_fixture()
+  pin <- r_script_pins()[[9]]
+  plot <- dashboard_pin_plot(pin, fixture$filtered, fixture$all)
+  scale <- ggplot2::ggplot_build(plot)$layout$panel_params[[1]]$x$scale
+  testthat::expect_equal(
+    scale$get_labels(c(-10400000, 0, 9999, 10100, 10400000, 1000000000, 2500000000)),
+    c("-10.4M", "0", "9999", "10.1K", "10.4M", "1e+09", "2.5e+09")
+  )
+  original <- suppressMessages(plot + ggplot2::scale_x_continuous())
+  traces <- function(plot) lapply(plotly::ggplotly(plot)$x$data, function(trace) trace[c("x", "y", "text")])
+  testthat::expect_equal(traces(plot), traces(original))
+})
+
 testthat::test_that("bar and area X-axis labels tilt while other graph axes stay horizontal", {
   fixture <- r_script_fixture()
   for (pin in r_script_pins()) {
@@ -28,7 +42,7 @@ testthat::test_that("bar and area X-axis labels tilt while other graph axes stay
   }
 })
 
-testthat::test_that("every graph abbreviates only Y-axis labels and retains its hover values", {
+testthat::test_that("every graph keeps compact Y-axis labels and its original hover values", {
   fixture <- r_script_fixture()
   fixture$filtered$Num_value <- fixture$filtered$Num_value * 10000
   fixture$all$Num_value <- fixture$all$Num_value * 10000

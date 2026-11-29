@@ -42,6 +42,19 @@ plot_axis_number_labels <- function(x) {
   }, character(1), USE.NAMES = FALSE)
 }
 
+# Keep the original palette assignments when a legend hides earlier groups.
+plot_selected_group_scales <- function(plot, data, column, groups) {
+  if (is.null(groups) || is.null(column) || !column %in% names(data)) return(plot)
+  for (aesthetic in c("colour", "fill")) {
+    scale <- plot$scales$get_scales(aesthetic)
+    if (!is.null(scale)) {
+      scale$limits <- levels(data[[column]])
+      scale$breaks <- intersect(scale$limits, groups)
+    }
+  }
+  plot
+}
+
 # Count observations, not factor levels retained from the original upload.
 plot_group_limit_message <- function(data, groups) {
   source_groups <- attr(data, "general_source_groups")
@@ -641,6 +654,7 @@ plot_density <- function(df, group_var, num_var) {
   ) +
     ggplot2::geom_density(alpha = 0.5) +
     scale_fill_general() +
+    ggplot2::scale_x_continuous(labels = plot_axis_number_labels) +
     ggplot2::theme_classic() +
     theme_general() +
     ggplot2::scale_y_continuous(labels = plot_axis_number_labels) +

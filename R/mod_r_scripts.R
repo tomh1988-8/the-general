@@ -321,6 +321,7 @@ plot <- ggplot(analysis_data, aes(x, y, colour = group)) +
 # The default bandwidth controls smoothing; small groups can be unstable.
 plot <- ggplot(analysis_data, aes(value, fill = group)) +
   geom_density(alpha = 0.5) +
+  scale_x_continuous(labels = label_axis) +
   scale_fill_manual(values = palette) +
   labs(x = numeric_column, y = "Density", fill = group_column))---"
   )
@@ -332,6 +333,13 @@ dashboard_r_scripts_sections <- function(
 ) {
   spec <- dashboard_r_scripts_spec(pin)
   type <- pin$type
+  visible_groups <- pin$params$VisibleGroups
+  legend_column <- if (type == "line_single") "series" else
+    if (!is.null(spec$group2)) "subgroup" else "group"
+  if (type == "line_single" && !is.null(visible_groups)) {
+    series <- c("All", "Filtered")
+    visible_groups <- series[match(visible_groups, paste0(spec$value, ": ", series))]
+  }
   is_line <- type %in% c("line_single", "line_grouped")
   is_time_plot <- is_line || type %in% c("area_stacked", "area_percent")
   setting <- dashboard_r_scripts_setting
@@ -346,6 +354,7 @@ dashboard_r_scripts_sections <- function(
                   setting("reference_file", reference_file)),
     setting("output_prefix", tools::file_path_sans_ext(dashboard_r_scripts_filename(pin, index))),
     setting("plot_title", as.character(pin$title %||% type)),
+    if (!is.null(visible_groups)) setting("visible_groups", visible_groups),
     if (!is.null(spec$time)) c(setting("time_column", spec$time), setting("time_levels", time_levels)),
     if (is_time_plot) c(
       "# Milestones reproduce this view; adjust when extending the series.",
@@ -393,12 +402,22 @@ dashboard_r_scripts_sections <- function(
         "}"
       )
     ),
-    analysing = dashboard_r_scripts_analysis(type, spec),
+    analysing = c(
+      dashboard_r_scripts_analysis(type, spec),
+      if (!is.null(visible_groups)) c(
+        "", "# Apply the pinned legend selection after summaries, percentages and trimming.",
+        setting("retain_legend_groups", dashboard_pin_filter_groups),
+        paste0("analysis_data <- retain_legend_groups(analysis_data, ",
+               dashboard_r_scripts_literal(legend_column), ", visible_groups)"),
+        if (type == "line_grouped")
+          "group_summary <- retain_legend_groups(group_summary, \"group\", visible_groups)"
+      )
+    ),
     plotting = c(
       "# The General's palette, in the same order as the dashboard.",
       paste0("palette <- ", dashboard_r_scripts_literal(general_palette())), "",
       "# Abbreviate axis labels only; the measurements keep their original units.",
-      setting("label_y_axis", plot_axis_number_labels), "",
+      setting("label_axis", plot_axis_number_labels), "",
       dashboard_r_scripts_plot(type), "",
       if (is_line) c(
         "if (!is.null(axis_breaks)) {",
@@ -407,7 +426,7 @@ dashboard_r_scripts_sections <- function(
         "}", ""
       ),
       "plot <- plot +",
-      "  scale_y_continuous(labels = label_y_axis) +",
+      "  scale_y_continuous(labels = label_axis) +",
       if (type %in% c("line_single", "scatter")) "  theme_bw(base_size = 15) +" else
         "  theme_classic(base_size = 15) +",
       "  theme(",
@@ -431,6 +450,13 @@ dashboard_r_scripts_sections <- function(
                dashboard_r_scripts_literal(c("group", if (!is.null(spec$group2)) "subgroup")),
                ")"),
         "if (!is.null(group_message)) plot <- group_limit_plot(group_message)", ""
+      ),
+      if (!is.null(visible_groups)) c(
+        "# Retain the original colours while showing only the selected legend entries.",
+        setting("retain_group_colours", plot_selected_group_scales),
+        paste0("plot <- retain_group_colours(plot, analysis_data, ",
+               dashboard_r_scripts_literal(legend_column), ", visible_groups)"),
+        "if (!nrow(analysis_data)) plot <- ggplot() + theme_void() + labs(title = plot_title)", ""
       )
     ),
     exporting = c(
@@ -487,6 +513,7 @@ dashboard_r_scripts_readme <- function(pin_list, bundled = FALSE, comparison = F
     "Scripts have six sections: packages, settings, data, analysis, plot and save.",
     "Each writes a PNG and a CSV of the analysed values. Edit settings at the top.",
     "Data reflects the current Home filter at export time, not a historical pin-time snapshot.",
+    "The saved legend selection is applied after calculations; bundled input CSVs retain the calculation population.",
     "Line comparisons use the full mapped data. Scatter samples use a fixed seed.",
     "Comments state each view's existing exclusions, trimming and calculation rules.",
     "Annual analyses retain the actual calendar-year or financial-year labels.",

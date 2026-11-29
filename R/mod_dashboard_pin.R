@@ -31,10 +31,16 @@ pinModuleServer <- function(
   moduleServer(id, function(input, output, session) {
     render_fn(output, session, "out")
     observeEvent(input$pin, {
+      params <- params_r()
+      # The browser sends this snapshot before the pin click reaches Shiny.
+      # An empty selection is distinct from a chart with no hidden groups.
+      if (length(input$legend$hidden)) {
+        params$VisibleGroups <- as.character(unlist(input$legend$visible, use.names = FALSE))
+      }
       new_pin <- list(
         id = id,
         type = type,
-        params = params_r(),
+        params = params,
         title = title_r(),
         caption = Sys.Date()
       )

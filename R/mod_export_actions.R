@@ -58,6 +58,7 @@ mod_export_actions_ui <- function(
         inputId = btn_id,
         label = htmltools::HTML('<i class="fa-solid fa-gauge-high"></i>'),
         class = "btn-icon",
+        `data-general-pin-plot` = sub("-pin$", "-out", btn_id),
         title = "Add to Dashboard"
       )
     }

@@ -77,13 +77,38 @@ dashboard_pin_validate <- function(pin, data) {
   invisible(TRUE)
 }
 
+# A legend can describe a reference series or the second grouping variable.
+dashboard_pin_legend_column <- function(pin) {
+  spec <- dashboard_r_scripts_spec(pin)
+  if (pin$type == "line_single") return("Category")
+  if (pin$type == "area_percent") return("Condition")
+  spec$group2 %||% spec$group
+}
+
+# Select after calculation so legend clicks do not change denominators or trims.
+dashboard_pin_filter_groups <- function(data, column, groups) {
+  if (is.null(groups)) return(data)
+  if (!length(groups)) return(data[FALSE, , drop = FALSE])
+  if (is.null(column) || !column %in% names(data)) return(data)
+  levels <- if (is.factor(data[[column]])) levels(droplevels(data[[column]])) else
+    sort(unique(as.character(data[[column]])))
+  data[[column]] <- factor(data[[column]], levels = levels)
+  data <- data[as.character(data[[column]]) %in% groups, , drop = FALSE]
+  source_groups <- attr(data, "general_source_groups")
+  if (!is.null(source_groups[[column]])) {
+    source_groups[[column]] <- intersect(source_groups[[column]], groups)
+    attr(data, "general_source_groups") <- source_groups
+  }
+  data
+}
+
 #' Build dashboard pin data
 #' @keywords internal
 dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
   dashboard_pin_validate(pin, rv_data)
   params <- pin$params
 
-  switch(
+  data <- switch(
     pin$type,
     "line_single" = data_line_single_variable(
       rv_data,
@@ -144,6 +169,7 @@ dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
     ),
     stop("Unsupported pin type: ", pin$type)
   )
+  dashboard_pin_filter_groups(data, dashboard_pin_legend_column(pin), params$VisibleGroups)
 }
 
 #' Build dashboard pin plot
@@ -151,8 +177,11 @@ dashboard_pin_data <- function(pin, rv_data, rv_unfiltered = NULL) {
 dashboard_pin_plot <- function(pin, rv_data, rv_unfiltered = NULL) {
   params <- pin$params
   data <- dashboard_pin_data(pin, rv_data, rv_unfiltered)
+  if (!is.null(params$VisibleGroups) && !nrow(data)) {
+    return(ggplot2::ggplot() + ggplot2::theme_void())
+  }
 
-  switch(
+  plot <- switch(
     pin$type,
     "line_single" = plot_line_single_variable(
       data,
@@ -220,6 +249,7 @@ dashboard_pin_plot <- function(pin, rv_data, rv_unfiltered = NULL) {
     ),
     stop("Unsupported pin type: ", pin$type)
   )
+  plot_selected_group_scales(plot, data, dashboard_pin_legend_column(pin), params$VisibleGroups)
 }
 
 #' Dashboard pin preview output
