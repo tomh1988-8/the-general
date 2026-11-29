@@ -15,7 +15,7 @@ mod_export_actions_ui(id, csv = TRUE, plot = FALSE, pin = FALSE, pin_id = NULL)
 
 \item{pin}{Logical, include Pin to Dashboard button}
 
-\item{pin_id}{Character, the base namespace ID used for the pinModule (e.g. "plot10_pin").}
+\item{pin_id}{Fully namespaced pin-module ID, supplied by its owning chart page.}
 }
 \description{
 Export Actions UI

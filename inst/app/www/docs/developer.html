@@ -39,7 +39,7 @@
     <h1>Developer manual</h1>
     <p class="subtitle">Make changes with evidence.</p>
     <p class="intro">The repository, environment, data contracts and checks needed to maintain The General.</p>
-    <p class="version">Reviewed 28 November 2026 · Annual periods, column review &amp; R/Quarto exports</p>
+    <p class="version">Reviewed 29 November 2026 · Shared chart rules, selected-view pins &amp; column review</p>
   </div>
   <section id="orientation">
 <h2>Understand the repository</h2>
@@ -47,15 +47,16 @@
 <div class="table-wrap" role="region" tabindex="0" aria-label="Where to make a change"><table><caption>Where to make a change</caption><thead><tr><th scope="col">Responsibility</th><th scope="col">Source</th><th scope="col">Contract to preserve</th></tr></thead><tbody>
 <tr><td>Launch and initialisation</td><td><code>app.R</code>, <code>R/thegeneral.R</code>, <code>R/app_init.R</code></td><td>Load the package, initialise logging/assets and start the app.</td></tr>
 <tr><td>Page shell and navigation</td><td><code>R/app_ui.R</code>, <code>R/app_server.R</code>, <code>R/fn_ui.R</code>, <code>R/mod_keynav.R</code></td><td>Stable module IDs and tab names; keyboard navigation must respect active inputs.</td></tr>
-<tr><td>Upload, column review and filtering</td><td><code>R/mod_global_filter.R</code>, <code>R/data_user_mapping.R</code>, <code>R/fn_prefix_helper.R</code></td><td>Suggestions remain editable; only confirmation applies a mapping.</td></tr>
+<tr><td>Column review</td><td><code>R/column_review.R</code>, <code>R/mod_column_review.R</code>, <code>R/data_user_mapping.R</code>, <code>R/fn_prefix_helper.R</code></td><td>Review owns drafts, confirmed choices and stale events. Ingestion owns conversion and validation.</td></tr>
+<tr><td>Home filtering and data downloads</td><td><code>R/mod_global_filter.R</code></td><td>Each filter starts from accepted mapped data. Editing or cancelling a review preserves the current filter.</td></tr>
 <tr><td>Validation and capabilities</td><td><code>R/data_validate.R</code>, <code>R/data_capabilities.R</code></td><td>Structured validation results and reasons, not just a pass/fail flag.</td></tr>
-<tr><td>Analysis and plotting</td><td><code>R/fn_prefix_data.R</code>, <code>R/fn_prefix_plot.R</code>, <code>R/data_time.R</code>, individual <code>R/mod_*.R</code> files</td><td>Data helpers calculate; plot helpers draw; modules connect them to reactive inputs.</td></tr>
-<tr><td>Dashboard and exports</td><td><code>R/mod_dashboard_pin.R</code>, <code>R/fn_my_dashboard.R</code>, <code>R/mod_my_dashboard.R</code>, <code>R/mod_r_scripts.R</code>, <code>R/mod_quarto.R</code>, <code>inst/quarto/dashboard/</code></td><td>A pin is a recipe; R and Quarto share analysis sections and use current mapped/filtered data.</td></tr>
+<tr><td>Chart views and rules</td><td><code>R/chart_view.R</code>, <code>R/chart_rules.R</code>, <code>R/mod_chart_view.R</code>, <code>R/fn_prefix_plot.R</code>, <code>R/data_time.R</code></td><td>One chart definition owns roles, calculations and drawings. Live pages supply choices; tables retain selected column names.</td></tr>
+<tr><td>Dashboard and exports</td><td><code>R/dashboard_pin.R</code>, <code>R/mod_dashboard_pin.R</code>, <code>R/fn_my_dashboard.R</code>, <code>R/mod_my_dashboard.R</code>, <code>R/mod_r_scripts.R</code>, <code>R/mod_quarto.R</code>, <code>inst/quarto/dashboard/</code></td><td>A pin is a recipe; R and Quarto share analysis sections and use current mapped/filtered data.</td></tr>
 <tr><td>Tests and synthetic examples</td><td><code>tests/testthat/</code></td><td>Test observable behaviour and independent numeric expectations.</td></tr>
 <tr><td>Assets and these guides</td><td><code>inst/app/www/</code>, especially <code>docs/</code></td><td>Local, offline assets with relative documentation links.</td></tr>
 <tr><td>Environment and CI</td><td><code>DESCRIPTION</code>, <code>renv.lock</code>, <code>renv/settings.json</code>, <code>.github/workflows/r-tests.yml</code></td><td>Declared dependencies, reproducible package versions and an actual remote CI result.</td></tr>
 </tbody></table></div>
-<p>The common data helpers are the reference implementation for current behaviour. Export templates reproduce their calculations, including existing quirks. A test proving agreement does not establish statistical suitability; use the <a href="statistics.html">statistics guide</a> when deciding whether a rule should change.</p>
+<p>Live charts and portable exports use the same ordinary calculation and drawing functions. The export writer emits their readable bodies and required helpers into the chosen R or Quarto document. A test proving agreement does not establish statistical suitability; use the <a href="statistics.html">statistics guide</a> when deciding whether a rule should change.</p>
 </section>
 
 <section id="setup">
@@ -101,9 +102,12 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <li><strong>Convert confirmed roles.</strong> Create prefixed columns, normalise missing values, parse measurements/dates and derive time fields. Keep the distinction between missing, zero and excluded values.</li>
 <li><strong>Validate the mapped dataset.</strong> The ingestion result carries <code>raw_metadata</code>, <code>column_profile</code>, <code>standardized_data</code>, <code>transformation_report</code>, <code>validation</code>, <code>capabilities</code>, <code>schema_review</code> and <code>status</code>. The current user-mapped path can have an empty column_profile.</li>
 <li><strong>Expose shared session state.</strong> <code>rv$unfiltered</code> holds the full mapped data. <code>rv$data</code> holds the current Home population. Each Apply starts from unfiltered data, not the previous subset.</li>
-<li><strong>Calculate per view.</strong> The module selects inputs and calls a data helper, then a plot helper or table renderer. View-specific exclusions happen here.</li>
-<li><strong>Pin a recipe and recalculate exports.</strong> Session pins contain graph type, parameters, title, date and ID, not a frozen copy of rows. Dashboard dispatch and the shared R/Quarto generation must agree about the meaning of those parameters.</li>
+<li><strong>Calculate per view.</strong> Each chart page creates a <code>chart_view()</code> with column roles and display options. <code>chart_data()</code> applies the owned calculation and saved legend selection; <code>chart_plot()</code> draws that result.</li>
+<li><strong>Pin a recipe and recalculate exports.</strong> A pin stores the chart view, title, date and ID. The pin module interprets browser legend choices and validates required columns. Previews and exports apply that view to current mapped/filtered data.</li>
 </ol>
+<p>Change a chart calculation or drawing in <code>chart_rules.R</code>; live charts, dashboard previews and portable code all use that definition. Calculation functions use readable roles such as <code>period</code>, <code>group</code> and <code>value</code>. The shared Shiny chart adapter keeps display edits separate from data calculation, so zooming retains the existing scatter sample. The export writer supplies the required settings and shared summary helper, while R and Quarto handle document formatting. Preserve independent numeric checks and fresh-process execution when changing these functions.</p>
+<p>Live pages pass <code>view_r</code> to <code>pinModuleServer()</code> and a fully namespaced <code>pin_id</code> to their export controls. Browser capture receives explicit graph and legend-input IDs. Existing parameter-based pins remain readable through the pin module.</p>
+<p><code>column_review()</code> owns upload, open, edit, cancel and confirm actions. Its Shiny adapter renders the board, handles notifications and publishes data only after a fresh upload or successful confirmation. Tests exercise these actions and the actual Home workflow.</p>
 <p>Use namespaced UI IDs and <code>shiny::moduleServer()</code> for module changes. Keep calculations independent of a live Shiny session where practical; this makes edge cases testable with small data frames. Do not copy a new calculation into several reactive observers.</p>
 <p>Capability flags describe support and reasons but are not consistently used to gate every selector. Several analysis selectors still use <code>Cat_</code>/<code>Num_</code> prefixes. Validation currently accepts a numeric summary field with at least one finite value and an eligible grouping field with a distinct/non-missing ratio below 0.95. Those are structural checks, not a complete quality assessment.</p>
 </section>
@@ -113,7 +117,7 @@ testthat::test_local(stop_on_failure = TRUE)</code></pre>
 <ol>
 <li><strong>Define the behaviour first.</strong> Record the user action, expected result, relevant population and one concrete example. For a statistic, define its denominator, missing-value treatment, zero/negative rules and rounding.</li>
 <li><strong>Inspect the current source and tests.</strong> Reproduce the issue with the smallest representative input. Check the helper, UI, dashboard and export paths before choosing where to change it.</li>
-<li><strong>Change the responsible layer.</strong> Keep statistical computation in helpers and interaction in modules. For exported code, favour readable tidyverse steps and comments explaining the method and population.</li>
+<li><strong>Change the responsible module.</strong> Keep chart rules in <code>chart_rules.R</code> and interaction in the page adapters. For exported code, favour readable tidyverse steps and comments explaining the method and population.</li>
 <li><strong>Verify the risk introduced.</strong> Use hand-calculated expectations as well as agreement with existing helpers. Exercise a real browser interaction when it changes the UI.</li>
 <li><strong>Update the relevant guide and example.</strong> A changed calculation needs updated descriptions and evaluated results. Do not leave an old validation date attached to newly generated outputs.</li>
 <li><strong>Review the diff and integrate.</strong> Include why the change is needed, what the user will see, validation evidence and any remaining limitation in the PR.</li>

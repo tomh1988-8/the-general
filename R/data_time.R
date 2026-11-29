@@ -74,11 +74,11 @@ data_time_axis <- function(x, time_var = NULL) {
     labels <- sort(unique(as.character(stats::na.omit(x))))
   }
   positions <- if (inherits(x, "yearqtr")) {
-    as.numeric(zoo::as.yearqtr(labels))
+    data_time_positions(labels)
   } else if (is.numeric(x)) {
     as.numeric(labels)
   } else if (all(grepl("^[0-9]{4}-[0-9]{2}$", labels))) {
-    as.integer(substr(labels, 1, 4))
+    data_time_positions(labels)
   } else if (all(grepl("^[0-9]{4}$", labels))) {
     as.integer(labels)
   } else {
@@ -89,6 +89,17 @@ data_time_axis <- function(x, time_var = NULL) {
     values = positions[match(as.character(x), labels)],
     breaks = positions[ticks], labels = labels[ticks]
   )
+}
+
+# The same period geometry is embedded in standalone area-chart exports.
+data_time_positions <- function(labels) {
+  if (all(grepl("^[0-9]{4} Q[1-4]$", labels))) {
+    return(as.integer(substr(labels, 1, 4)) + (as.integer(substr(labels, 7, 7)) - 1) / 4)
+  }
+  if (all(grepl("^[0-9]{4}(-[0-9]{2})?$", labels))) {
+    return(as.integer(substr(labels, 1, 4)))
+  }
+  seq_along(labels)
 }
 
 data_time_latest_period <- function(x, time_var) {

@@ -4,7 +4,15 @@
 \alias{pinModuleServer}
 \title{Server logic to capture & store a pinned view}
 \usage{
-pinModuleServer(id, render_fn, type, params_r, title_r = reactive(type), pins)
+pinModuleServer(
+  id,
+  render_fn,
+  type = NULL,
+  params_r = NULL,
+  title_r = reactive(type),
+  pins,
+  view_r = NULL
+)
 }
 \arguments{
 \item{id}{Module namespace id}
@@ -19,6 +27,8 @@ the appropriate \verb{render*()} to \code{output[[out_id]]}}
 \item{title_r}{A reactive expression returning a single string title}
 
 \item{pins}{The reactiveVal object storing all pins (pass from parent server)}
+
+\item{view_r}{Reactive chart view; used by the live chart pages.}
 }
 \value{
 Invisibly \code{NULL}; side‐effect is updating a global \code{pins} store

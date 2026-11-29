@@ -30,7 +30,7 @@ mod_bars_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot12_pin"
+              pin_id = ns("plot12_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -147,45 +147,30 @@ mod_bars_server <- function(id, rv, pins) {
       )
     })
 
-    table12_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab12Variable1,
-        input$Tab12Variable2,
-        time_variable(),
-        rv$data
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Processing data for table 12"
-      ))
-
-      data_simple_bar(
         rv$data,
         time_variable(),
         input$Tab12Variable1,
         input$Tab12Variable2
       )
-    })
-
-    table12_plot <- shiny::reactive({
-      shiny::req(input$Tab12Variable1, input$Tab12Variable2)
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Rendering plot for table 12"
-      ))
-
-      p <- plot_simple_bar(
-        table12_data(),
-        input$Tab12Variable1,
-        input$Tab12Variable2,
-        y_min = limits$min,
-        y_max = limits$max
+      chart_view(
+        "bar_simple",
+        list(
+          time = time_variable(),
+          group = input$Tab12Variable1,
+          value = input$Tab12Variable2
+        )
       )
-
-      p
     })
+
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table12_data <- chart$data
+    table12_plot <- chart$plot
 
     pinModuleServer(
       "plot12_pin",
@@ -204,18 +189,7 @@ mod_bars_server <- function(id, rv, pins) {
             plotly::layout(showlegend = FALSE)
         })
       },
-      type = "bar_simple",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable3 = time_variable(),
-          GroupVar = input$Tab12Variable1,
-          NumVar = input$Tab12Variable2,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Simple bar: {input$Tab12Variable2} by {input$Tab12Variable1} over {time_variable()}"
       )),

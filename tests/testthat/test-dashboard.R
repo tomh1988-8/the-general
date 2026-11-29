@@ -131,21 +131,22 @@ test_that("pinning retains the current legend selection without leaking it into 
     render_fn = function(output, session, out_id) {
       output[[out_id]] <- shiny::renderText("chart")
     },
-    type = "density",
-    params_r = shiny::reactive(list(GroupVar = "Cat_region")),
+    view_r = shiny::reactive(chart_view("density",
+      list(group = "Cat_region", value = "Num_entries", year_column = "Financial_Year"),
+      year = "2024-25")),
     pins = pins
   ), {
     session$setInputs(legend = list(
       visible = c("Wales", "London", "Yorkshire"), hidden = "Scotland"
     ), pin = 1)
-    expect_equal(pins()[[1]]$params$VisibleGroups, c("Wales", "London", "Yorkshire"))
+    expect_equal(pins()[[1]]$options$visible_groups, c("Wales", "London", "Yorkshire"))
 
     session$setInputs(legend = list(visible = list(), hidden = c("Wales", "Scotland")), pin = 2)
-    expect_identical(pins()[[2]]$params$VisibleGroups, character())
+    expect_identical(pins()[[2]]$options$visible_groups, character())
 
     session$setInputs(legend = list(visible = c("Wales", "Scotland"), hidden = list()), pin = 3)
-    expect_null(pins()[[3]]$params$VisibleGroups)
-    expect_equal(pins()[[1]]$params$VisibleGroups, c("Wales", "London", "Yorkshire"))
+    expect_null(pins()[[3]]$options$visible_groups)
+    expect_equal(pins()[[1]]$options$visible_groups, c("Wales", "London", "Yorkshire"))
   })
 })
 

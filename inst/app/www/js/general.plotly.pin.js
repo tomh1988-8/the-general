@@ -15,7 +15,7 @@ document.addEventListener("click", function (event) {
   const hidden = traces.filter(trace => trace.visible === false || trace.visible === "legendonly");
   const names = items => [...new Set(items.map(trace => trace.name))];
 
-  Shiny.setInputValue(button.id.replace(/-pin$/, "-legend"), {
+  Shiny.setInputValue(button.dataset.generalPinLegend, {
     visible: names(visible), hidden: names(hidden)
   }, { priority: "event" });
 }, true);

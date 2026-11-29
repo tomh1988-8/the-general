@@ -18,19 +18,27 @@ pinModuleUI <- function(id, output_ui_fn) {
 #' @param params_r A reactive expression returning a named list of inputs
 #' @param title_r A reactive expression returning a single string title
 #' @param pins The reactiveVal object storing all pins (pass from parent server)
+#' @param view_r Reactive chart view; used by the live chart pages.
 #' @return Invisibly `NULL`; side‐effect is updating a global `pins` store
 #' @export
 pinModuleServer <- function(
   id,
   render_fn,
-  type,
-  params_r,
+  type = NULL,
+  params_r = NULL,
   title_r = reactive(type),
-  pins
+  pins,
+  view_r = NULL
 ) {
   moduleServer(id, function(input, output, session) {
     render_fn(output, session, "out")
     observeEvent(input$pin, {
+      if (!is.null(view_r)) {
+        new_pin <- dashboard_pin_create(view_r(), id, title_r(), input$legend)
+        pins(append(pins(), list(new_pin)))
+        return(invisible(NULL))
+      }
+      # Retain the exported module's existing caller interface.
       params <- params_r()
       # The browser sends this snapshot before the pin click reaches Shiny.
       # An empty selection is distinct from a chart with no hidden groups.

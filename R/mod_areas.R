@@ -30,7 +30,7 @@ mod_areas_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot15_pin"
+              pin_id = ns("plot15_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -151,48 +151,30 @@ mod_areas_server <- function(id, rv, pins) {
       )
     })
 
-    table15_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab15Variable1,
-        input$Tab15Variable2,
+        rv$data,
         time_variable(),
-        rv$data
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Processing data for table 15"
-      ))
-
-      data_stacked_area(
-        data = rv$data,
-        time_var = time_variable(),
-        group_var = input$Tab15Variable1,
-        num_var = input$Tab15Variable2
-      )
-    })
-
-    table15_plot <- shiny::reactive({
-      shiny::req(
         input$Tab15Variable1,
-        input$Tab15Variable2,
-        time_variable()
+        input$Tab15Variable2
       )
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Generating plot for table 15"
-      ))
-
-      plot_stacked_area(
-        df = table15_data(),
-        time_var = time_variable(),
-        group_var = input$Tab15Variable1,
-        num_var = input$Tab15Variable2,
-        y_min = limits$min,
-        y_max = limits$max
+      chart_view(
+        "area_stacked",
+        list(
+          time = time_variable(),
+          group = input$Tab15Variable1,
+          value = input$Tab15Variable2
+        )
       )
     })
+
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table15_data <- chart$data
+    table15_plot <- chart$plot
 
     pinModuleServer(
       "plot15_pin",
@@ -214,18 +196,7 @@ mod_areas_server <- function(id, rv, pins) {
           )
         })
       },
-      type = "area_stacked",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable6 = time_variable(),
-          GroupingVar = input$Tab15Variable1,
-          NumericVar = input$Tab15Variable2,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Stacked area: {input$Tab15Variable2} by {input$Tab15Variable1} over {time_variable()}"
       )),

@@ -30,7 +30,7 @@ mod_bars2_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot13_pin"
+              pin_id = ns("plot13_pin")
             )
           ),
           mod_axis_limits_ui(ns("y_axis_limits"))
@@ -168,52 +168,32 @@ mod_bars2_server <- function(id, rv, pins) {
       )
     })
 
-    table13_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
-        input$Tab13Variable1,
-        input$Tab13Variable2,
-        input$Tab13Variable3,
-        time_variable(),
-        rv$data
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Processing data for table 13"
-      ))
-
-      data_stacked_bar(
         rv$data,
         time_variable(),
         input$Tab13Variable1,
         input$Tab13Variable2,
         input$Tab13Variable3
       )
+      chart_view(
+        "bar_stacked",
+        list(
+          time = time_variable(),
+          group = input$Tab13Variable1,
+          group2 = input$Tab13Variable2,
+          value = input$Tab13Variable3
+        )
+      )
     })
 
-    table13_plot <- shiny::reactive({
-      shiny::req(
-        input$Tab13Variable1,
-        input$Tab13Variable2,
-        input$Tab13Variable3
-      )
-
-      limits <- y_axis_limits()
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Rendering plot for table 13"
-      ))
-
-      p <- plot_stacked_bar(
-        table13_data(),
-        input$Tab13Variable1,
-        input$Tab13Variable2,
-        input$Tab13Variable3,
-        y_min = limits$min,
-        y_max = limits$max
-      )
-
-      p
-    })
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data),
+      limits_r = y_axis_limits
+    )
+    table13_data <- chart$data
+    table13_plot <- chart$plot
 
     pinModuleServer(
       "plot13_pin",
@@ -236,19 +216,7 @@ mod_bars2_server <- function(id, rv, pins) {
             plotly::layout(showlegend = FALSE)
         })
       },
-      type = "bar_stacked",
-      params_r = shiny::reactive({
-        limits <- y_axis_limits()
-
-        list(
-          TimeVariable4 = time_variable(),
-          GroupVar1 = input$Tab13Variable1,
-          GroupVar2 = input$Tab13Variable2,
-          NumVar = input$Tab13Variable3,
-          YAxisMin = limits$min,
-          YAxisMax = limits$max
-        )
-      }),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Stacked bar: {input$Tab13Variable3} by {input$Tab13Variable2} & {input$Tab13Variable1} over {time_variable()}"
       )),

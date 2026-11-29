@@ -238,31 +238,6 @@ data_user_mapping_suggestions <- function(data) {
 }
 
 # A draft places suggestions on the board; ingestion still needs confirmation.
-data_user_mapping_board <- function(suggestions) {
-  tibble::tibble(
-    column = suggestions$column,
-    role = ifelse(suggestions$suggested_role == "review", "categorical", suggestions$suggested_role),
-    time_kind = suggestions$time_kind,
-    included = suggestions$suggested_role != "review",
-    as_categorical = FALSE
-  )
-}
-
-# Keep the checkbox reversible while giving the selected column one active role.
-data_user_mapping_board_roles <- function(board) {
-  ifelse(board$role == "numeric" & board$as_categorical, "categorical", board$role)
-}
-
-data_user_mapping_board_selection <- function(board) {
-  roles <- data_user_mapping_board_roles(board)
-  list(
-    time = board$column[board$included & roles == "time"],
-    time_kind = board$time_kind[board$included & roles == "time"],
-    numeric = board$column[board$included & roles == "numeric"],
-    categorical = board$column[board$included & roles == "categorical"]
-  )
-}
-
 #' Clean raw column names into simple snake_case
 data_user_mapping_clean_names <- function(names) {
   cleaned <- janitor::make_clean_names(names)

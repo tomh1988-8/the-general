@@ -33,7 +33,9 @@ The guides also work offline from [inst/app/www/docs/index.html](inst/app/www/do
 
 ## Develop and test
 
-- `R/` contains the application, calculation helpers and `mod_*.R` Shiny modules.
+- `R/chart_rules.R` owns chart calculations and drawings shared with portable exports; `R/chart_view.R` applies those rules to selected columns.
+- `R/dashboard_pin.R` owns saved-view meaning and validation. `R/column_review.R` owns draft and confirmed column choices; their Shiny adapters handle interaction.
+- [CONTEXT.md](CONTEXT.md) defines the app's domain terms. Other `R/` files contain table calculations, shared formatting and Shiny pages.
 - `inst/app/www/` contains CSS, JavaScript and documentation.
 - `tests/testthat/` contains the regression tests and synthetic fixtures.
 - `renv.lock` records the dependency versions.

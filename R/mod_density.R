@@ -30,7 +30,7 @@ mod_density_ui <- function(id) {
               csv = TRUE,
               plot = TRUE,
               pin = TRUE,
-              pin_id = "plot17_pin"
+              pin_id = ns("plot17_pin")
             )
           )
         )
@@ -163,47 +163,32 @@ mod_density_server <- function(id, rv, pins) {
       )
     })
 
-    table17_data <- shiny::reactive({
+    view <- shiny::reactive({
       shiny::req(
+        rv$data,
         input$Tab17Variable1,
         input$Tab17Variable2,
-        input$Tab17Variable3,
-        rv$data
+        year_column(),
+        input$Tab17Variable3
       )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Tab17: Processing density data | group={input$Tab17Variable1} | numeric={input$Tab17Variable2} | period={input$Tab17Variable3} | time_field={year_column()}"
-      ))
-
       shiny::req(input$Tab17Variable3 %in% year_choices())
-      out <- data_density(
-        data = rv$data,
-        group_var = input$Tab17Variable1,
-        num_var = input$Tab17Variable2,
-        fy_choice = as.character(input$Tab17Variable3),
-        year_column = year_column()
-      )
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Tab17: Density data ready | rows={nrow(out)}"
-      ))
-
-      out
-    })
-
-    table17_plot <- shiny::reactive({
-      shiny::req(nrow(table17_data()) > 0L)
-
-      logger::log_info(glue::glue(
-        "[Session {session_code}] Tab17: Generating density plot"
-      ))
-
-      plot_density(
-        df = table17_data(),
-        group_var = input$Tab17Variable1,
-        num_var = input$Tab17Variable2
+      chart_view(
+        "density",
+        list(
+          group = input$Tab17Variable1,
+          value = input$Tab17Variable2,
+          year_column = year_column()
+        ),
+        year = input$Tab17Variable3
       )
     })
+
+    chart <- chart_view_server(
+      view,
+      shiny::reactive(rv$data)
+    )
+    table17_data <- chart$data
+    table17_plot <- chart$plot
 
     pinModuleServer(
       "plot17_pin",
@@ -222,13 +207,7 @@ mod_density_server <- function(id, rv, pins) {
           plotly_general(table17_plot(), tooltip = c("x", "y", "fill"))
         })
       },
-      type = "density",
-      params_r = shiny::reactive(list(
-        GroupVar = input$Tab17Variable1,
-        NumVar = input$Tab17Variable2,
-        Year = input$Tab17Variable3,
-        YearColumn = year_column()
-      )),
+      view_r = chart$view,
       title_r = shiny::reactive(glue::glue(
         "Density: {input$Tab17Variable2} by {input$Tab17Variable1} ({input$Tab17Variable3})"
       )),
